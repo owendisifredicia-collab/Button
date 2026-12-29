@@ -44,22 +44,14 @@ char g_ConfigPath[512] = {};
 bool g_WidgetsReady = false;
 bool g_EventsRegistered = false;
 bool g_HudHooksRegistered = false;
-bool g_InPlayerInfoDraw = false;
-bool g_ClockColorApplied = false;
 
-using HudDrawFn = void (*)(void *);
 using HudBarFn = void (*)(void *, int, float);
 using HudWeaponFn = void (*)(void *, void *, CRect, float);
 using HudAmmoFn = void (*)(void *, void *, CRect, float);
-using FontSetColorFn = void (*)(CRGBA);
-using FontSetDropColorFn = void (*)(CRGBA);
-HudDrawFn g_OriginalPlayerInfoDraw = nullptr;
 HudBarFn g_OriginalHealthBar = nullptr;
 HudBarFn g_OriginalArmourBar = nullptr;
 HudWeaponFn g_OriginalWeaponIcon = nullptr;
 HudAmmoFn g_OriginalWeaponAmmo = nullptr;
-FontSetColorFn g_OriginalFontSetColor = nullptr;
-FontSetDropColorFn g_OriginalFontSetDropColor = nullptr;
 
 int ClampPercent(int value) {
     return std::max(0, std::min(100, value));
@@ -270,8 +262,70 @@ void ApplyMovementAnalogAlpha() {
         widget->m_Color.a = maxAlpha;
 }
 
+void HookHealthBar(void *self, int player, float y) {
+    if (!g_OriginalHealthBar || !self)
+        return;
+    CWidget *widget = static_cast<CWidget *>(self);
+    const uint8_t oldAlpha = widget->m_Color.a;
+    widget->m_Color.a = AlphaFromPercent(g_Settings.health);
+    g_OriginalHealthBar(self, player, y);
+    widget->m_Color.a = oldAlpha;
+}
+
+void HookArmourBar(void *self, int player, float y) {
+    if (!g_OriginalArmourBar || !self)
+        return;
+    CWidget *widget = static_cast<CWidget *>(self);
+    const uint8_t oldAlpha = widget->m_Color.a;
+    widget->m_Color.a = AlphaFromPercent(g_Settings.armour);
+    g_OriginalArmourBar(self, player, y);
+    widget->m_Color.a = oldAlpha;
+}
+
+void HookWeaponIcon(void *self, void *ped, CRect rect, float alpha) {
+    if (g_OriginalWeaponIcon)
+        g_OriginalWeaponIcon(self, ped, rect,
+            static_cast<float>(AlphaFromPercent(g_Settings.weaponHud)));
+}
+
+void HookWeaponAmmo(void *self, void *ped, CRect rect, float alpha) {
+    if (g_OriginalWeaponAmmo)
+        g_OriginalWeaponAmmo(self, ped, rect,
+            static_cast<float>(AlphaFromPercent(g_Settings.weaponHud)));
+}
+
+void RegisterHudHooks() {
+    if (g_HudHooksRegistered || !aml)
+        return;
+
+    const uintptr_t game = aml->GetLib("libGTASA.so");
+    if (!game)
+        return;
+
+    // These member-function entry points and signatures are mapped from
+    // the ARM64 v2.10 CWidgetPlayerInfo implementation. Clock alpha is
+    // applied through the widget's native color; the other three HUD
+    // elements are isolated at their own render methods.
+    aml->Hook(reinterpret_cast<void *>(game + 0x37D770),
+              reinterpret_cast<void *>(HookHealthBar),
+              reinterpret_cast<void **>(&g_OriginalHealthBar));
+    aml->Hook(reinterpret_cast<void *>(game + 0x37D93C),
+              reinterpret_cast<void *>(HookArmourBar),
+              reinterpret_cast<void **>(&g_OriginalArmourBar));
+    aml->Hook(reinterpret_cast<void *>(game + 0x37DC3C),
+              reinterpret_cast<void *>(HookWeaponIcon),
+              reinterpret_cast<void **>(&g_OriginalWeaponIcon));
+    aml->Hook(reinterpret_cast<void *>(game + 0x37DE18),
+              reinterpret_cast<void *>(HookWeaponAmmo),
+              reinterpret_cast<void **>(&g_OriginalWeaponAmmo));
+
+    // Mark attempted once to prevent duplicate detours on widget events.
+    g_HudHooksRegistered = true;
+}
+
 void OnWidgetsInitialized() {
     g_WidgetsReady = true;
+    RegisterHudHooks();
 }
 
 void OnWidgetsUpdated() {
@@ -297,6 +351,11 @@ void OnWidgetsUpdated() {
     ApplyWidgetAlpha(CTouchInterface::WIDGET_ENTER_CAR, g_Settings.enterExitVehicle);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_MAP, g_Settings.map);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_RADAR, g_Settings.radar);
+
+    // PlayerInfo is widget 160. Its native draw path uses m_Color.a
+    // for the clock; health/armour and weapon HUD are independently
+    // overridden by their dedicated render-method detours.
+    ApplyWidgetAlpha(160, g_Settings.clock);
 
     // On-foot movement analog: preserve GTA's touch/release fade and only
     // limit its peak opacity. WIDGET_THUMB_CIRCLE is a global touch marker,
