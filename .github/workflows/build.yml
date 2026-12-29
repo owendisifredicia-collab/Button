@@ -26,11 +26,10 @@ jobs:
           cp -a .sdk-template/mod/. mod/
           rm -rf .sdk-template
 
-      - name: Set up Android SDK
+      - name: Set up Android SDK and install NDK
         uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK
-        run: sdkmanager "ndk;27.2.12479018"
+        with:
+          packages: 'ndk;27.2.12479018'
 
       - name: Build ARM64 plugin
         run: |
