@@ -257,7 +257,13 @@ void ApplyWidgetAlpha(int widgetId, int percent) {
     if (!widget->m_bEnabled || !widget->m_bCachedEnabled)
         return;
 
-    widget->m_Color.a = AlphaFromPercent(percent);
+    // Treat the configured opacity as a ceiling, not a forced value.
+    // GTA may temporarily fade controls during movement/jump transitions;
+    // replacing alpha every frame would cancel that native fade and cause
+    // a brief flash when the widget remains enabled.
+    const uint8_t maxAlpha = AlphaFromPercent(percent);
+    if (widget->m_Color.a > maxAlpha)
+        widget->m_Color.a = maxAlpha;
 }
 
 void ApplyMovementAnalogAlpha() {
