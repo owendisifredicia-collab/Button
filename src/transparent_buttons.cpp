@@ -48,7 +48,10 @@ bool g_HealthHookRegistered = false;
 bool g_ArmourHookRegistered = false;
 bool g_WeaponIconHookRegistered = false;
 bool g_WeaponAmmoHookRegistered = false;
+bool g_WidgetFadeHookRegistered = false;
+bool g_MovementUpdateHookRegistered = false;
 
+using WidgetUpdateFn = void (*)(CWidget *);
 using HudBarFn = void (*)(void *, int, float);
 using HudWeaponFn = void (*)(void *, void *, CRect, float);
 using HudAmmoFn = void (*)(void *, void *, CRect, float);
@@ -56,6 +59,8 @@ HudBarFn g_OriginalHealthBar = nullptr;
 HudBarFn g_OriginalArmourBar = nullptr;
 HudWeaponFn g_OriginalWeaponIcon = nullptr;
 HudAmmoFn g_OriginalWeaponAmmo = nullptr;
+WidgetUpdateFn g_OriginalWidgetFade = nullptr;
+WidgetUpdateFn g_OriginalMovementUpdate = nullptr;
 
 int ClampPercent(int value) {
     return std::max(0, std::min(100, value));
@@ -312,6 +317,105 @@ void HookWeaponAmmo(void *self, void *ped, CRect rect, float alpha) {
             static_cast<float>(AlphaFromPercent(g_Settings.weaponHud)));
 }
 
+int PercentForWidgetId(int id) {
+    switch (id) {
+        case CTouchInterface::WIDGET_BUTTON_SPRINT: return g_Settings.jumpSprint;
+        case CTouchInterface::WIDGET_SWAP_WEAPONS: return g_Settings.weaponSelection;
+        case CTouchInterface::WIDGET_ENTER_TARGETING:
+        case CTouchInterface::WIDGET_EXIT_TARGETING: return g_Settings.aim;
+        case CTouchInterface::WIDGET_ATTACK: return std::min(g_Settings.fire, g_Settings.melee);
+        case CTouchInterface::WIDGET_SHOOT_LOOK:
+        case CTouchInterface::WIDGET_VC_SHOOT:
+        case CTouchInterface::WIDGET_VC_SHOOT_ALT:
+        case CTouchInterface::WIDGET_CAR_SHOOT:
+        case CTouchInterface::WIDGET_VEHICLE_SHOOT_LEFT:
+        case CTouchInterface::WIDGET_VEHICLE_SHOOT_RIGHT: return g_Settings.fire;
+        case CTouchInterface::WIDGET_ENTER_CAR: return g_Settings.enterExitVehicle;
+        case CTouchInterface::WIDGET_MAP: return g_Settings.map;
+        case CTouchInterface::WIDGET_RADAR: return g_Settings.radar;
+        case CTouchInterface::WIDGET_PED_MOVE: return g_Settings.movementAnalog;
+        case CTouchInterface::WIDGET_ACCELERATE: return g_Settings.vehicleAccelerate;
+        case CTouchInterface::WIDGET_BRAKE: return g_Settings.vehicleBrake;
+        case CTouchInterface::WIDGET_HANDBRAKE: return g_Settings.vehicleHandbrake;
+        case CTouchInterface::WIDGET_HORN: return g_Settings.vehicleHorn;
+        case CTouchInterface::WIDGET_VEHICLE_STEER_LEFT: return g_Settings.vehicleSteerLeft;
+        case CTouchInterface::WIDGET_VEHICLE_STEER_RIGHT: return g_Settings.vehicleSteerRight;
+        case CTouchInterface::WIDGET_CAM_TOGGLE: return g_Settings.vehicleCamera;
+        case 160: return g_Settings.clock;
+        default: return -1;
+    }
+}
+
+void LimitWidgetAlpha(CWidget *widget) {
+    if (!widget || !g_Settings.enabled)
+        return;
+
+    CWidget **widgets = CTouchInterface::m_pWidgets();
+    if (!widgets)
+        return;
+
+    for (int id = 0; id < CTouchInterface::NUM_WIDGETS; ++id) {
+        if (widgets[id] != widget)
+            continue;
+        const int percent = PercentForWidgetId(id);
+        if (percent >= 0) {
+            const uint8_t maxAlpha = AlphaFromPercent(percent);
+            if (widget->m_Color.a > maxAlpha)
+                widget->m_Color.a = maxAlpha;
+        }
+        return;
+    }
+}
+
+void HookWidgetFade(CWidget *widget) {
+    if (g_OriginalWidgetFade)
+        g_OriginalWidgetFade(widget);
+    LimitWidgetAlpha(widget);
+}
+
+void HookMovementUpdate(CWidget *widget) {
+    if (g_OriginalMovementUpdate)
+        g_OriginalMovementUpdate(widget);
+    if (!widget || !g_Settings.enabled)
+        return;
+    const uint8_t maxAlpha = AlphaFromPercent(g_Settings.movementAnalog);
+    if (widget->m_Color.a > maxAlpha)
+        widget->m_Color.a = maxAlpha;
+}
+
+void RegisterFadeHooks() {
+    if (!aml)
+        return;
+    const uintptr_t game = aml->GetLib("libGTASA.so");
+    const uintptr_t length = aml->GetLibLength("libGTASA.so");
+    if (!game || length < sizeof(uint32_t))
+        return;
+
+    const uintptr_t fadeOffset = 0x3731D0;
+    const uintptr_t movementOffset = 0x381F08;
+    if (!g_WidgetFadeHookRegistered &&
+        fadeOffset <= length - sizeof(uint32_t) &&
+        (fadeOffset & 3u) == 0 && aml->HasAddrExecFlag(game + fadeOffset)) {
+        void *original = nullptr;
+        if (aml->Hook(reinterpret_cast<void *>(game + fadeOffset),
+                      reinterpret_cast<void *>(HookWidgetFade), &original) && original) {
+            g_OriginalWidgetFade = reinterpret_cast<WidgetUpdateFn>(original);
+            g_WidgetFadeHookRegistered = true;
+        }
+    }
+
+    if (!g_MovementUpdateHookRegistered &&
+        movementOffset <= length - sizeof(uint32_t) &&
+        (movementOffset & 3u) == 0 && aml->HasAddrExecFlag(game + movementOffset)) {
+        void *original = nullptr;
+        if (aml->Hook(reinterpret_cast<void *>(game + movementOffset),
+                      reinterpret_cast<void *>(HookMovementUpdate), &original) && original) {
+            g_OriginalMovementUpdate = reinterpret_cast<WidgetUpdateFn>(original);
+            g_MovementUpdateHookRegistered = true;
+        }
+    }
+}
+
 void RegisterHudHooks() {
     if (!aml || g_HudHooksRegistered)
         return;
@@ -376,6 +480,7 @@ void RegisterHudHooks() {
 void OnWidgetsInitialized() {
     g_WidgetsReady = true;
     RegisterHudHooks();
+    RegisterFadeHooks();
 }
 
 void OnWidgetsUpdated() {
