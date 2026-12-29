@@ -33,12 +33,31 @@ struct Settings {
     int vehicleSteerRight = 100;
     int vehicleCamera = 100;
     int vehicleShoot = 100;
+    int clock = 100;
+    int weaponHud = 100;
+    int health = 100;
+    int armour = 100;
 };
 
 Settings g_Settings;
 char g_ConfigPath[512] = {};
 bool g_WidgetsReady = false;
 bool g_EventsRegistered = false;
+bool g_HudHooksRegistered = false;
+bool g_InPlayerInfoDraw = false;
+bool g_ClockColorApplied = false;
+
+using HudDrawFn = void (*)(void *);
+using HudBarFn = void (*)(void *, int, float);
+using HudWeaponFn = void (*)(void *, void *, CRect, float);
+using HudAmmoFn = void (*)(void *, void *, CRect, float);
+using FontSetColorFn = void (*)(CRGBA);
+HudDrawFn g_OriginalPlayerInfoDraw = nullptr;
+HudBarFn g_OriginalHealthBar = nullptr;
+HudBarFn g_OriginalArmourBar = nullptr;
+HudWeaponFn g_OriginalWeaponIcon = nullptr;
+HudAmmoFn g_OriginalWeaponAmmo = nullptr;
+FontSetColorFn g_OriginalFontSetColor = nullptr;
 
 int ClampPercent(int value) {
     return std::max(0, std::min(100, value));
@@ -96,6 +115,10 @@ void LoadSettings() {
     bool hasVehicleSteerRight = false;
     bool hasVehicleCamera = false;
     bool hasVehicleShoot = false;
+    bool hasClock = false;
+    bool hasWeaponHud = false;
+    bool hasHealth = false;
+    bool hasArmour = false;
     std::string section;
 
     std::string line;
@@ -138,6 +161,10 @@ void LoadSettings() {
             else if (key == "VehicleSteerRight") { g_Settings.vehicleSteerRight = ClampPercent(parsed); hasVehicleSteerRight = true; }
             else if (key == "VehicleCamera") { g_Settings.vehicleCamera = ClampPercent(parsed); hasVehicleCamera = true; }
             else if (key == "VehicleShoot") { g_Settings.vehicleShoot = ClampPercent(parsed); hasVehicleShoot = true; }
+            else if (key == "Clock") { g_Settings.clock = ClampPercent(parsed); hasClock = true; }
+            else if (key == "WeaponHUD") { g_Settings.weaponHud = ClampPercent(parsed); hasWeaponHud = true; }
+            else if (key == "Health") { g_Settings.health = ClampPercent(parsed); hasHealth = true; }
+            else if (key == "Armour") { g_Settings.armour = ClampPercent(parsed); hasArmour = true; }
         }
     }
     input.close();
@@ -163,6 +190,10 @@ void LoadSettings() {
     if (!hasVehicleSteerRight) additions += "VehicleSteerRight=100\n";
     if (!hasVehicleCamera) additions += "VehicleCamera=100\n";
     if (!hasVehicleShoot) additions += "VehicleShoot=100\n";
+    if (!hasClock) additions += "Clock=100\n";
+    if (!hasWeaponHud) additions += "WeaponHUD=100\n";
+    if (!hasHealth) additions += "Health=100\n";
+    if (!hasArmour) additions += "Armour=100\n";
 
     if (!additions.empty()) {
         if (!contents.empty() && contents.back() != '\n')
@@ -174,7 +205,8 @@ void LoadSettings() {
         if (!hasButtons || !hasJumpSprint || !hasWeaponSelection || !hasAim || !hasFire ||
             !hasMelee || !hasEnterExitVehicle || !hasMap || !hasRadar || !hasMovementAnalog ||
             !hasVehicleAccelerate || !hasVehicleBrake || !hasVehicleHandbrake || !hasVehicleHorn ||
-            !hasVehicleSteerLeft || !hasVehicleSteerRight || !hasVehicleCamera || !hasVehicleShoot) {
+            !hasVehicleSteerLeft || !hasVehicleSteerRight || !hasVehicleCamera || !hasVehicleShoot ||
+            !hasClock || !hasWeaponHud || !hasHealth || !hasArmour) {
             contents += "\n[Buttons]\n";
             if (!hasJumpSprint) contents += "JumpSprint=100\n";
             if (!hasWeaponSelection) contents += "WeaponSelection=100\n";
@@ -193,6 +225,10 @@ void LoadSettings() {
             if (!hasVehicleSteerRight) contents += "VehicleSteerRight=100\n";
             if (!hasVehicleCamera) contents += "VehicleCamera=100\n";
             if (!hasVehicleShoot) contents += "VehicleShoot=100\n";
+            if (!hasClock) contents += "Clock=100\n";
+            if (!hasWeaponHud) contents += "WeaponHUD=100\n";
+            if (!hasHealth) contents += "Health=100\n";
+            if (!hasArmour) contents += "Armour=100\n";
         }
         std::ofstream output(g_ConfigPath, std::ios::out | std::ios::trunc);
         if (output)
@@ -232,8 +268,88 @@ void ApplyMovementAnalogAlpha() {
         widget->m_Color.a = maxAlpha;
 }
 
+void HookPlayerInfoDraw(void *self) {
+    g_InPlayerInfoDraw = true;
+    g_ClockColorApplied = false;
+    g_OriginalPlayerInfoDraw(self);
+    g_InPlayerInfoDraw = false;
+}
+
+void HookFontSetColor(CRGBA color) {
+    // The first font colour set inside CWidgetPlayerInfo::Draw is the clock.
+    // Later colour changes belong to money, wanted stars and other HUD text.
+    if (g_InPlayerInfoDraw && !g_ClockColorApplied) {
+        color.a = AlphaFromPercent(g_Settings.clock);
+        g_ClockColorApplied = true;
+    }
+    g_OriginalFontSetColor(color);
+}
+
+void HookHealthBar(void *self, int player, float y) {
+    CWidget *widget = static_cast<CWidget *>(self);
+    const uint8_t oldAlpha = widget->m_Color.a;
+    widget->m_Color.a = AlphaFromPercent(g_Settings.health);
+    g_OriginalHealthBar(self, player, y);
+    widget->m_Color.a = oldAlpha;
+}
+
+void HookArmourBar(void *self, int player, float y) {
+    CWidget *widget = static_cast<CWidget *>(self);
+    const uint8_t oldAlpha = widget->m_Color.a;
+    widget->m_Color.a = AlphaFromPercent(g_Settings.armour);
+    g_OriginalArmourBar(self, player, y);
+    widget->m_Color.a = oldAlpha;
+}
+
+void HookWeaponIcon(void *self, void *ped, CRect rect, float alpha) {
+    g_OriginalWeaponIcon(self, ped, rect,
+                         static_cast<float>(AlphaFromPercent(g_Settings.weaponHud)));
+}
+
+void HookWeaponAmmo(void *self, void *ped, CRect rect, float alpha) {
+    g_OriginalWeaponAmmo(self, ped, rect,
+                         static_cast<float>(AlphaFromPercent(g_Settings.weaponHud)));
+}
+
+void RegisterHudHooks() {
+    if (g_HudHooksRegistered || !aml)
+        return;
+
+    const uintptr_t game = aml->GetLib("libGTASA.so");
+    if (!game)
+        return;
+
+    // Offsets are from the ARM64 v2.10 mobile reverse-engineering map.
+    const bool drawHook = aml->Hook(reinterpret_cast<void *>(game + 0x37CEFC),
+                                   reinterpret_cast<void *>(HookPlayerInfoDraw),
+                                   reinterpret_cast<void **>(&g_OriginalPlayerInfoDraw));
+    const bool healthHook = aml->Hook(reinterpret_cast<void *>(game + 0x37D770),
+                                     reinterpret_cast<void *>(HookHealthBar),
+                                     reinterpret_cast<void **>(&g_OriginalHealthBar));
+    const bool armourHook = aml->Hook(reinterpret_cast<void *>(game + 0x37D93C),
+                                     reinterpret_cast<void *>(HookArmourBar),
+                                     reinterpret_cast<void **>(&g_OriginalArmourBar));
+    const bool weaponHook = aml->Hook(reinterpret_cast<void *>(game + 0x37DC3C),
+                                     reinterpret_cast<void *>(HookWeaponIcon),
+                                     reinterpret_cast<void **>(&g_OriginalWeaponIcon));
+    const bool ammoHook = aml->Hook(reinterpret_cast<void *>(game + 0x37DE18),
+                                    reinterpret_cast<void *>(HookWeaponAmmo),
+                                    reinterpret_cast<void **>(&g_OriginalWeaponAmmo));
+
+    const uintptr_t setColor = aml->GetSym(game, "_ZN5CFont8SetColorE5CRGBA");
+    const bool clockHook = setColor &&
+        aml->Hook(reinterpret_cast<void *>(setColor),
+                  reinterpret_cast<void *>(HookFontSetColor),
+                  reinterpret_cast<void **>(&g_OriginalFontSetColor));
+
+    // Do not mark complete unless every required HUD hook was installed.
+    g_HudHooksRegistered = drawHook && healthHook && armourHook &&
+                           weaponHook && ammoHook && clockHook;
+}
+
 void OnWidgetsInitialized() {
     g_WidgetsReady = true;
+    RegisterHudHooks();
 }
 
 void OnWidgetsUpdated() {
