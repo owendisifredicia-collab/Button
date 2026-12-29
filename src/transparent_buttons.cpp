@@ -1,6 +1,8 @@
 #include "transparent_buttons.h"
 
 #include <mod/amlmod.h>
+#include <plugin-sdk/game_sa/Events.h>
+#include <plugin-sdk/game_sa/other/Widgets.h>
 
 #include <algorithm>
 #include <cctype>
@@ -29,6 +31,10 @@ char g_ConfigPath[512] = {};
 
 int ClampPercent(int value) {
     return std::max(0, std::min(100, value));
+}
+
+uint8_t AlphaFromPercent(int percent) {
+    return static_cast<uint8_t>((ClampPercent(percent) * 255 + 50) / 100);
 }
 
 std::string Trim(const std::string &value) {
@@ -123,12 +129,9 @@ void LoadSettings() {
     if (!additions.empty()) {
         if (!contents.empty() && contents.back() != '\n')
             contents += "\n";
-        // Missing keys are appended in their own sections to avoid altering user values.
-        if (!hasGeneral) {
-            contents += "[General]\n";
+        if (!hasGeneral || !hasEnabled) {
+            contents += "\n[General]\n";
             if (!hasEnabled) contents += "Enabled=1\n";
-        } else if (!hasEnabled) {
-            contents += "\n[General]\nEnabled=1\n";
         }
         if (!hasButtons || !hasJumpSprint || !hasWeaponSelection || !hasAim || !hasFire ||
             !hasMelee || !hasEnterExitVehicle || !hasMap || !hasRadar) {
@@ -149,8 +152,33 @@ void LoadSettings() {
 }
 } // namespace
 
+void ApplyWidgetAlpha(int widgetId, int percent) {
+    if (widgetId < 0 || widgetId >= CTouchInterface::NUM_WIDGETS)
+        return;
+
+    CWidget *widget = CTouchInterface::m_pWidgets()[widgetId];
+    if (!widget)
+        return;
+
+    widget->m_Color.a = AlphaFromPercent(percent);
+}
+
+void OnWidgetsUpdated() {
+    if (!g_Settings.enabled)
+        return;
+
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_BUTTON_SPRINT, g_Settings.jumpSprint);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_SWAP_WEAPONS, g_Settings.weaponSelection);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_ENTER_TARGETING, g_Settings.aim);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_EXIT_TARGETING, g_Settings.aim);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_ATTACK, std::min(g_Settings.fire, g_Settings.melee));
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_ENTER_CAR, g_Settings.enterExitVehicle);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_MAP, g_Settings.map);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_RADAR, g_Settings.radar);
+}
+
 void Init() {
     LoadSettings();
-    // Widget access remains isolated until the event-only diagnostic is confirmed safe.
+    Events::updateWidgetsEvent += OnWidgetsUpdated;
 }
 } // namespace TransparentButtons
