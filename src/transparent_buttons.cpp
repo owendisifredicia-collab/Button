@@ -130,11 +130,18 @@ void SetWidgetAlpha(int widgetId, int percent) {
     CWidget **widgets = CTouchInterface::m_pWidgets();
     if (!widgets)
         return;
+
     CWidget *widget = widgets[widgetId];
     if (!widget)
         return;
 
-    // Change only the widget's visual alpha; geometry and touch input are untouched.
+    // Never touch disabled/contextual widgets. GTA owns their visibility and lifecycle.
+    // This prevents swimming, reload, targeting-mode and vehicle controls from being
+    // modified while they are not part of the current HUD context.
+    if (!widget->GetEnabled())
+        return;
+
+    // Change only visual alpha; do not modify enabled state, texture, geometry or hitbox.
     widget->m_Color.a = static_cast<unsigned char>(AlphaFromPercent(percent));
 }
 
@@ -142,20 +149,21 @@ void ApplyWidgetOpacity() {
     if (!g_initialized || !g_settings.enabled)
         return;
 
+    // Only the normal on-foot sprint/jump control belongs to this setting.
+    // Swim, dive and minigame controls are deliberately left to the game.
     SetWidgetAlpha(CTouchInterface::WIDGET_BUTTON_SPRINT, g_settings.jumpSprint);
-    SetWidgetAlpha(CTouchInterface::WIDGET_BUTTON_SWIM, g_settings.jumpSprint);
-    SetWidgetAlpha(CTouchInterface::WIDGET_BUTTON_DIVE, g_settings.jumpSprint);
-    SetWidgetAlpha(CTouchInterface::WIDGET_BASKETBALL_JUMP, g_settings.jumpSprint);
 
     SetWidgetAlpha(CTouchInterface::WIDGET_SWAP_WEAPONS, g_settings.weaponSelection);
+
+    // Keep the active targeting control only. Do not recolor alternate shoot-look
+    // widgets, which are used by other input contexts on some HUD layouts.
     SetWidgetAlpha(CTouchInterface::WIDGET_ENTER_TARGETING, g_settings.aim);
     SetWidgetAlpha(CTouchInterface::WIDGET_EXIT_TARGETING, g_settings.aim);
-    SetWidgetAlpha(CTouchInterface::WIDGET_SHOOT_LOOK, g_settings.aim);
 
-    // The stock Android HUD uses WIDGET_ATTACK for context-sensitive on-foot attack.
-    // Fire and melee share this widget; the lower configured opacity wins.
+    // Vanilla Android uses one context-sensitive attack widget for fire/melee.
     SetWidgetAlpha(CTouchInterface::WIDGET_ATTACK, std::min(g_settings.fire, g_settings.melee));
 
+    // The game enables this only when the player can enter/exit a vehicle.
     SetWidgetAlpha(CTouchInterface::WIDGET_ENTER_CAR, g_settings.enterExitVehicle);
     SetWidgetAlpha(CTouchInterface::WIDGET_MAP, g_settings.map);
     SetWidgetAlpha(CTouchInterface::WIDGET_RADAR, g_settings.radar);
@@ -173,7 +181,6 @@ void Init() {
     LoadConfig();
     g_initialized = true;
 
-    // The event runs after the touch-widget update and before the next HUD draw.
     Events::updateWidgetsEvent += OnWidgetsUpdated;
     OnWidgetsUpdated();
 }
