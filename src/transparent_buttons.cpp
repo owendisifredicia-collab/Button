@@ -44,6 +44,10 @@ char g_ConfigPath[512] = {};
 bool g_WidgetsReady = false;
 bool g_EventsRegistered = false;
 bool g_HudHooksRegistered = false;
+bool g_HealthHookRegistered = false;
+bool g_ArmourHookRegistered = false;
+bool g_WeaponIconHookRegistered = false;
+bool g_WeaponAmmoHookRegistered = false;
 
 using HudBarFn = void (*)(void *, int, float);
 using HudWeaponFn = void (*)(void *, void *, CRect, float);
@@ -295,32 +299,61 @@ void HookWeaponAmmo(void *self, void *ped, CRect rect, float alpha) {
 }
 
 void RegisterHudHooks() {
-    if (g_HudHooksRegistered || !aml)
+    if (!aml || g_HudHooksRegistered)
         return;
 
     const uintptr_t game = aml->GetLib("libGTASA.so");
     if (!game)
         return;
 
-    // These member-function entry points and signatures are mapped from
-    // the ARM64 v2.10 CWidgetPlayerInfo implementation. Clock alpha is
-    // applied through the widget's native color; the other three HUD
-    // elements are isolated at their own render methods.
-    aml->Hook(reinterpret_cast<void *>(game + 0x37D770),
-              reinterpret_cast<void *>(HookHealthBar),
-              reinterpret_cast<void **>(&g_OriginalHealthBar));
-    aml->Hook(reinterpret_cast<void *>(game + 0x37D93C),
-              reinterpret_cast<void *>(HookArmourBar),
-              reinterpret_cast<void **>(&g_OriginalArmourBar));
-    aml->Hook(reinterpret_cast<void *>(game + 0x37DC3C),
-              reinterpret_cast<void *>(HookWeaponIcon),
-              reinterpret_cast<void **>(&g_OriginalWeaponIcon));
-    aml->Hook(reinterpret_cast<void *>(game + 0x37DE18),
-              reinterpret_cast<void *>(HookWeaponAmmo),
-              reinterpret_cast<void **>(&g_OriginalWeaponAmmo));
+    // Validate fixed v2.10 offsets against the mapped game library.
+    // Failed hooks can be retried on a later widget-init event; successful
+    // hooks are retained and are never patched twice.
+    const uintptr_t gameLength = aml->GetLibLength("libGTASA.so");
+    const uintptr_t offsets[] = {0x37D770, 0x37D93C, 0x37DC3C, 0x37DE18};
+    for (uintptr_t offset : offsets) {
+        if (gameLength == 0 || offset >= gameLength)
+            return;
+    }
 
-    // Mark attempted once to prevent duplicate detours on widget events.
-    g_HudHooksRegistered = true;
+    if (!g_HealthHookRegistered) {
+        void *original = nullptr;
+        g_HealthHookRegistered =
+            aml->Hook(reinterpret_cast<void *>(game + offsets[0]),
+                      reinterpret_cast<void *>(HookHealthBar), &original) && original;
+        if (g_HealthHookRegistered)
+            g_OriginalHealthBar = reinterpret_cast<HudBarFn>(original);
+    }
+
+    if (!g_ArmourHookRegistered) {
+        void *original = nullptr;
+        g_ArmourHookRegistered =
+            aml->Hook(reinterpret_cast<void *>(game + offsets[1]),
+                      reinterpret_cast<void *>(HookArmourBar), &original) && original;
+        if (g_ArmourHookRegistered)
+            g_OriginalArmourBar = reinterpret_cast<HudBarFn>(original);
+    }
+
+    if (!g_WeaponIconHookRegistered) {
+        void *original = nullptr;
+        g_WeaponIconHookRegistered =
+            aml->Hook(reinterpret_cast<void *>(game + offsets[2]),
+                      reinterpret_cast<void *>(HookWeaponIcon), &original) && original;
+        if (g_WeaponIconHookRegistered)
+            g_OriginalWeaponIcon = reinterpret_cast<HudWeaponFn>(original);
+    }
+
+    if (!g_WeaponAmmoHookRegistered) {
+        void *original = nullptr;
+        g_WeaponAmmoHookRegistered =
+            aml->Hook(reinterpret_cast<void *>(game + offsets[3]),
+                      reinterpret_cast<void *>(HookWeaponAmmo), &original) && original;
+        if (g_WeaponAmmoHookRegistered)
+            g_OriginalWeaponAmmo = reinterpret_cast<HudAmmoFn>(original);
+    }
+
+    g_HudHooksRegistered = g_HealthHookRegistered && g_ArmourHookRegistered &&
+                           g_WeaponIconHookRegistered && g_WeaponAmmoHookRegistered;
 }
 
 void OnWidgetsInitialized() {
