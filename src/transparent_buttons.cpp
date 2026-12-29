@@ -175,7 +175,8 @@ void Init() {
         return;
     LoadConfig();
     g_initialized = true;
+    // Wait for GTA's first widget-update callback. The widget array may not
+    // exist yet while AML is still loading mods.
     Events::updateWidgetsEvent += OnWidgetsUpdated;
-    OnWidgetsUpdated();
 }
 } // namespace
