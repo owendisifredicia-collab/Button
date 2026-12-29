@@ -218,6 +218,20 @@ void ApplyWidgetAlpha(int widgetId, int percent) {
     widget->m_Color.a = AlphaFromPercent(percent);
 }
 
+void ApplyMovementAnalogAlpha() {
+    CWidget *widget = CTouchInterface::m_pWidgets()[CTouchInterface::WIDGET_PED_MOVE];
+    if (!widget || !widget->m_bEnabled || !widget->m_bCachedEnabled)
+        return;
+
+    // WIDGET_PED_MOVE is a touch region, not a normal button. GTA itself
+    // drives its alpha: 255 while touched, then fades it to zero on release.
+    // Treat the INI value as a maximum opacity so the native fade remains
+    // intact instead of forcing the joystick visible every frame.
+    const uint8_t maxAlpha = AlphaFromPercent(g_Settings.movementAnalog);
+    if (widget->m_Color.a > maxAlpha)
+        widget->m_Color.a = maxAlpha;
+}
+
 void OnWidgetsInitialized() {
     g_WidgetsReady = true;
 }
@@ -246,9 +260,10 @@ void OnWidgetsUpdated() {
     ApplyWidgetAlpha(CTouchInterface::WIDGET_MAP, g_Settings.map);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_RADAR, g_Settings.radar);
 
-    // On-foot movement analog (base region plus its thumb indicator).
-    ApplyWidgetAlpha(CTouchInterface::WIDGET_PED_MOVE, g_Settings.movementAnalog);
-    ApplyWidgetAlpha(CTouchInterface::WIDGET_THUMB_CIRCLE, g_Settings.movementAnalog);
+    // On-foot movement analog: preserve GTA's touch/release fade and only
+    // limit its peak opacity. WIDGET_THUMB_CIRCLE is a global touch marker,
+    // not the movement nub; changing it makes camera touches show an analog.
+    ApplyMovementAnalogAlpha();
 
     // Vehicle controls.
     ApplyWidgetAlpha(CTouchInterface::WIDGET_ACCELERATE, g_Settings.vehicleAccelerate);
