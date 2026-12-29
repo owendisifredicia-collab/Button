@@ -24,6 +24,15 @@ struct Settings {
     int enterExitVehicle = 100;
     int map = 100;
     int radar = 100;
+    int movementAnalog = 100;
+    int vehicleAccelerate = 100;
+    int vehicleBrake = 100;
+    int vehicleHandbrake = 100;
+    int vehicleHorn = 100;
+    int vehicleSteerLeft = 100;
+    int vehicleSteerRight = 100;
+    int vehicleCamera = 100;
+    int vehicleShoot = 100;
 };
 
 Settings g_Settings;
@@ -78,6 +87,15 @@ void LoadSettings() {
     bool hasEnterExitVehicle = false;
     bool hasMap = false;
     bool hasRadar = false;
+    bool hasMovementAnalog = false;
+    bool hasVehicleAccelerate = false;
+    bool hasVehicleBrake = false;
+    bool hasVehicleHandbrake = false;
+    bool hasVehicleHorn = false;
+    bool hasVehicleSteerLeft = false;
+    bool hasVehicleSteerRight = false;
+    bool hasVehicleCamera = false;
+    bool hasVehicleShoot = false;
     std::string section;
 
     std::string line;
@@ -111,6 +129,15 @@ void LoadSettings() {
             else if (key == "EnterExitVehicle") { g_Settings.enterExitVehicle = ClampPercent(parsed); hasEnterExitVehicle = true; }
             else if (key == "Map") { g_Settings.map = ClampPercent(parsed); hasMap = true; }
             else if (key == "Radar") { g_Settings.radar = ClampPercent(parsed); hasRadar = true; }
+            else if (key == "MovementAnalog") { g_Settings.movementAnalog = ClampPercent(parsed); hasMovementAnalog = true; }
+            else if (key == "VehicleAccelerate") { g_Settings.vehicleAccelerate = ClampPercent(parsed); hasVehicleAccelerate = true; }
+            else if (key == "VehicleBrake") { g_Settings.vehicleBrake = ClampPercent(parsed); hasVehicleBrake = true; }
+            else if (key == "VehicleHandbrake") { g_Settings.vehicleHandbrake = ClampPercent(parsed); hasVehicleHandbrake = true; }
+            else if (key == "VehicleHorn") { g_Settings.vehicleHorn = ClampPercent(parsed); hasVehicleHorn = true; }
+            else if (key == "VehicleSteerLeft") { g_Settings.vehicleSteerLeft = ClampPercent(parsed); hasVehicleSteerLeft = true; }
+            else if (key == "VehicleSteerRight") { g_Settings.vehicleSteerRight = ClampPercent(parsed); hasVehicleSteerRight = true; }
+            else if (key == "VehicleCamera") { g_Settings.vehicleCamera = ClampPercent(parsed); hasVehicleCamera = true; }
+            else if (key == "VehicleShoot") { g_Settings.vehicleShoot = ClampPercent(parsed); hasVehicleShoot = true; }
         }
     }
     input.close();
@@ -127,6 +154,15 @@ void LoadSettings() {
     if (!hasEnterExitVehicle) additions += "EnterExitVehicle=100\n";
     if (!hasMap) additions += "Map=100\n";
     if (!hasRadar) additions += "Radar=100\n";
+    if (!hasMovementAnalog) additions += "MovementAnalog=100\n";
+    if (!hasVehicleAccelerate) additions += "VehicleAccelerate=100\n";
+    if (!hasVehicleBrake) additions += "VehicleBrake=100\n";
+    if (!hasVehicleHandbrake) additions += "VehicleHandbrake=100\n";
+    if (!hasVehicleHorn) additions += "VehicleHorn=100\n";
+    if (!hasVehicleSteerLeft) additions += "VehicleSteerLeft=100\n";
+    if (!hasVehicleSteerRight) additions += "VehicleSteerRight=100\n";
+    if (!hasVehicleCamera) additions += "VehicleCamera=100\n";
+    if (!hasVehicleShoot) additions += "VehicleShoot=100\n";
 
     if (!additions.empty()) {
         if (!contents.empty() && contents.back() != '\n')
@@ -136,7 +172,9 @@ void LoadSettings() {
             if (!hasEnabled) contents += "Enabled=1\n";
         }
         if (!hasButtons || !hasJumpSprint || !hasWeaponSelection || !hasAim || !hasFire ||
-            !hasMelee || !hasEnterExitVehicle || !hasMap || !hasRadar) {
+            !hasMelee || !hasEnterExitVehicle || !hasMap || !hasRadar || !hasMovementAnalog ||
+            !hasVehicleAccelerate || !hasVehicleBrake || !hasVehicleHandbrake || !hasVehicleHorn ||
+            !hasVehicleSteerLeft || !hasVehicleSteerRight || !hasVehicleCamera || !hasVehicleShoot) {
             contents += "\n[Buttons]\n";
             if (!hasJumpSprint) contents += "JumpSprint=100\n";
             if (!hasWeaponSelection) contents += "WeaponSelection=100\n";
@@ -146,6 +184,15 @@ void LoadSettings() {
             if (!hasEnterExitVehicle) contents += "EnterExitVehicle=100\n";
             if (!hasMap) contents += "Map=100\n";
             if (!hasRadar) contents += "Radar=100\n";
+            if (!hasMovementAnalog) contents += "MovementAnalog=100\n";
+            if (!hasVehicleAccelerate) contents += "VehicleAccelerate=100\n";
+            if (!hasVehicleBrake) contents += "VehicleBrake=100\n";
+            if (!hasVehicleHandbrake) contents += "VehicleHandbrake=100\n";
+            if (!hasVehicleHorn) contents += "VehicleHorn=100\n";
+            if (!hasVehicleSteerLeft) contents += "VehicleSteerLeft=100\n";
+            if (!hasVehicleSteerRight) contents += "VehicleSteerRight=100\n";
+            if (!hasVehicleCamera) contents += "VehicleCamera=100\n";
+            if (!hasVehicleShoot) contents += "VehicleShoot=100\n";
         }
         std::ofstream output(g_ConfigPath, std::ios::out | std::ios::trunc);
         if (output)
@@ -192,6 +239,22 @@ void OnWidgetsUpdated() {
     ApplyWidgetAlpha(CTouchInterface::WIDGET_ENTER_CAR, g_Settings.enterExitVehicle);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_MAP, g_Settings.map);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_RADAR, g_Settings.radar);
+
+    // On-foot movement analog (base region plus its thumb indicator).
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_PED_MOVE, g_Settings.movementAnalog);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_THUMB_CIRCLE, g_Settings.movementAnalog);
+
+    // Vehicle controls.
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_ACCELERATE, g_Settings.vehicleAccelerate);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_BRAKE, g_Settings.vehicleBrake);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_HANDBRAKE, g_Settings.vehicleHandbrake);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_HORN, g_Settings.vehicleHorn);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_VEHICLE_STEER_LEFT, g_Settings.vehicleSteerLeft);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_VEHICLE_STEER_RIGHT, g_Settings.vehicleSteerRight);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_CAM_TOGGLE, g_Settings.vehicleCamera);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_CAR_SHOOT, g_Settings.vehicleShoot);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_VEHICLE_SHOOT_LEFT, g_Settings.vehicleShoot);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_VEHICLE_SHOOT_RIGHT, g_Settings.vehicleShoot);
 }
 
 void Init() {
