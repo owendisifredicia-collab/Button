@@ -1,15 +1,156 @@
 #include "transparent_buttons.h"
-#include <game_sa/Events.h>
+
+#include <mod/amlmod.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <string>
 
 namespace TransparentButtons {
 namespace {
-void OnWidgetsUpdated() {
-    // Stage 1 diagnostic: prove the AML-PSDK widget event can be registered
-    // and called without touching CTouchInterface or any CWidget memory.
-}
+struct Settings {
+    bool enabled = true;
+    int jumpSprint = 100;
+    int weaponSelection = 100;
+    int aim = 100;
+    int fire = 100;
+    int melee = 100;
+    int enterExitVehicle = 100;
+    int map = 100;
+    int radar = 100;
+};
+
+Settings g_Settings;
+char g_ConfigPath[512] = {};
+
+int ClampPercent(int value) {
+    return std::max(0, std::min(100, value));
 }
 
+std::string Trim(const std::string &value) {
+    const size_t first = value.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos)
+        return {};
+    const size_t last = value.find_last_not_of(" \t\r\n");
+    return value.substr(first, last - first + 1);
+}
+
+bool ParseBool(const std::string &value, bool fallback) {
+    if (value == "1" || value == "true" || value == "TRUE" || value == "yes" || value == "YES")
+        return true;
+    if (value == "0" || value == "false" || value == "FALSE" || value == "no" || value == "NO")
+        return false;
+    return fallback;
+}
+
+void LoadSettings() {
+    if (!aml)
+        return;
+
+    const char *configDir = aml->GetConfigPath();
+    if (!configDir || !*configDir)
+        return;
+
+    std::snprintf(g_ConfigPath, sizeof(g_ConfigPath), "%s/TransparentButtons.ini", configDir);
+
+    std::ifstream input(g_ConfigPath);
+    std::string contents;
+    bool hasGeneral = false;
+    bool hasButtons = false;
+    bool hasEnabled = false;
+    bool hasJumpSprint = false;
+    bool hasWeaponSelection = false;
+    bool hasAim = false;
+    bool hasFire = false;
+    bool hasMelee = false;
+    bool hasEnterExitVehicle = false;
+    bool hasMap = false;
+    bool hasRadar = false;
+    std::string section;
+
+    std::string line;
+    while (std::getline(input, line)) {
+        contents += line + "\n";
+        const std::string trimmed = Trim(line);
+        if (trimmed.empty() || trimmed[0] == ';' || trimmed[0] == '#')
+            continue;
+        if (trimmed.front() == '[' && trimmed.back() == ']') {
+            section = Trim(trimmed.substr(1, trimmed.size() - 2));
+            if (section == "General") hasGeneral = true;
+            if (section == "Buttons") hasButtons = true;
+            continue;
+        }
+
+        const size_t equal = trimmed.find('=');
+        if (equal == std::string::npos)
+            continue;
+        const std::string key = Trim(trimmed.substr(0, equal));
+        const std::string value = Trim(trimmed.substr(equal + 1));
+        if (section == "General" && key == "Enabled") {
+            g_Settings.enabled = ParseBool(value, true);
+            hasEnabled = true;
+        } else if (section == "Buttons") {
+            const int parsed = std::atoi(value.c_str());
+            if (key == "JumpSprint") { g_Settings.jumpSprint = ClampPercent(parsed); hasJumpSprint = true; }
+            else if (key == "WeaponSelection") { g_Settings.weaponSelection = ClampPercent(parsed); hasWeaponSelection = true; }
+            else if (key == "Aim") { g_Settings.aim = ClampPercent(parsed); hasAim = true; }
+            else if (key == "Fire") { g_Settings.fire = ClampPercent(parsed); hasFire = true; }
+            else if (key == "Melee") { g_Settings.melee = ClampPercent(parsed); hasMelee = true; }
+            else if (key == "EnterExitVehicle") { g_Settings.enterExitVehicle = ClampPercent(parsed); hasEnterExitVehicle = true; }
+            else if (key == "Map") { g_Settings.map = ClampPercent(parsed); hasMap = true; }
+            else if (key == "Radar") { g_Settings.radar = ClampPercent(parsed); hasRadar = true; }
+        }
+    }
+    input.close();
+
+    std::string additions;
+    if (!hasGeneral) additions += "[General]\n";
+    if (!hasEnabled) additions += "Enabled=1\n";
+    if (!hasButtons) additions += "\n[Buttons]\n";
+    if (!hasJumpSprint) additions += "JumpSprint=100\n";
+    if (!hasWeaponSelection) additions += "WeaponSelection=100\n";
+    if (!hasAim) additions += "Aim=100\n";
+    if (!hasFire) additions += "Fire=100\n";
+    if (!hasMelee) additions += "Melee=100\n";
+    if (!hasEnterExitVehicle) additions += "EnterExitVehicle=100\n";
+    if (!hasMap) additions += "Map=100\n";
+    if (!hasRadar) additions += "Radar=100\n";
+
+    if (!additions.empty()) {
+        if (!contents.empty() && contents.back() != '\n')
+            contents += "\n";
+        // Missing keys are appended in their own sections to avoid altering user values.
+        if (!hasGeneral) {
+            contents += "[General]\n";
+            if (!hasEnabled) contents += "Enabled=1\n";
+        } else if (!hasEnabled) {
+            contents += "\n[General]\nEnabled=1\n";
+        }
+        if (!hasButtons || !hasJumpSprint || !hasWeaponSelection || !hasAim || !hasFire ||
+            !hasMelee || !hasEnterExitVehicle || !hasMap || !hasRadar) {
+            contents += "\n[Buttons]\n";
+            if (!hasJumpSprint) contents += "JumpSprint=100\n";
+            if (!hasWeaponSelection) contents += "WeaponSelection=100\n";
+            if (!hasAim) contents += "Aim=100\n";
+            if (!hasFire) contents += "Fire=100\n";
+            if (!hasMelee) contents += "Melee=100\n";
+            if (!hasEnterExitVehicle) contents += "EnterExitVehicle=100\n";
+            if (!hasMap) contents += "Map=100\n";
+            if (!hasRadar) contents += "Radar=100\n";
+        }
+        std::ofstream output(g_ConfigPath, std::ios::out | std::ios::trunc);
+        if (output)
+            output << contents;
+    }
+}
+} // namespace
+
 void Init() {
-    Events::updateWidgetsEvent += OnWidgetsUpdated;
+    LoadSettings();
+    // Widget access remains isolated until the event-only diagnostic is confirmed safe.
 }
 } // namespace TransparentButtons
