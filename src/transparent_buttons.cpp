@@ -52,12 +52,14 @@ using HudBarFn = void (*)(void *, int, float);
 using HudWeaponFn = void (*)(void *, void *, CRect, float);
 using HudAmmoFn = void (*)(void *, void *, CRect, float);
 using FontSetColorFn = void (*)(CRGBA);
+using FontSetDropColorFn = void (*)(CRGBA);
 HudDrawFn g_OriginalPlayerInfoDraw = nullptr;
 HudBarFn g_OriginalHealthBar = nullptr;
 HudBarFn g_OriginalArmourBar = nullptr;
 HudWeaponFn g_OriginalWeaponIcon = nullptr;
 HudAmmoFn g_OriginalWeaponAmmo = nullptr;
 FontSetColorFn g_OriginalFontSetColor = nullptr;
+FontSetDropColorFn g_OriginalFontSetDropColor = nullptr;
 
 int ClampPercent(int value) {
     return std::max(0, std::min(100, value));
@@ -275,6 +277,12 @@ void HookPlayerInfoDraw(void *self) {
     g_InPlayerInfoDraw = false;
 }
 
+void HookFontSetDropColor(CRGBA color) {
+    if (g_InPlayerInfoDraw && !g_ClockColorApplied)
+        color.a = AlphaFromPercent(g_Settings.clock);
+    g_OriginalFontSetDropColor(color);
+}
+
 void HookFontSetColor(CRGBA color) {
     // The first font colour set inside CWidgetPlayerInfo::Draw is the clock.
     // Later colour changes belong to money, wanted stars and other HUD text.
@@ -341,10 +349,15 @@ void RegisterHudHooks() {
         aml->Hook(reinterpret_cast<void *>(setColor),
                   reinterpret_cast<void *>(HookFontSetColor),
                   reinterpret_cast<void **>(&g_OriginalFontSetColor));
+    const uintptr_t setDropColor = aml->GetSym(game, "_ZN5CFont12SetDropColorE5CRGBA");
+    const bool clockShadowHook = setDropColor &&
+        aml->Hook(reinterpret_cast<void *>(setDropColor),
+                  reinterpret_cast<void *>(HookFontSetDropColor),
+                  reinterpret_cast<void **>(&g_OriginalFontSetDropColor));
 
     // Do not mark complete unless every required HUD hook was installed.
     g_HudHooksRegistered = drawHook && healthHook && armourHook &&
-                           weaponHook && ammoHook && clockHook;
+                           weaponHook && ammoHook && clockHook && clockShadowHook;
 }
 
 void OnWidgetsInitialized() {
