@@ -86,9 +86,9 @@ int ParsePercent(const std::string &value, int fallback) {
     const long parsed = std::strtol(value.c_str(), &end, 10);
     if (end == value.c_str())
         return ClampPercent(fallback);
-    while (*end == ' ' || *end == '\\t')
+    while (*end == ' ' || *end == '\t')
         ++end;
-    if (*end != '\\0' && *end != ';' && *end != '#')
+    if (*end != '\0' && *end != ';' && *end != '#')
         return ClampPercent(fallback);
     if (parsed < 0) return 0;
     if (parsed > 100) return 100;
@@ -125,7 +125,7 @@ void LoadSettings() {
     std::string section, line;
 
     while (std::getline(input, line)) {
-        contents += line + "\\n";
+        contents += line + "\n";
         const std::string trimmed = Trim(line);
         if (trimmed.empty() || trimmed[0] == ';' || trimmed[0] == '#')
             continue;
@@ -182,35 +182,35 @@ void LoadSettings() {
     if (hasGeneral && hasEnabled && !missingButtons)
         return;
 
-    if (!contents.empty() && contents.back() != '\\n')
-        contents += "\\n";
+    if (!contents.empty() && contents.back() != '\n')
+        contents += "\n";
     if (!hasGeneral || !hasEnabled) {
-        contents += "\\n[General]\\n";
-        if (!hasEnabled) contents += "Enabled=1\\n";
+        contents += "\n[General]\n";
+        if (!hasEnabled) contents += "Enabled=1\n";
     }
     if (missingButtons) {
-        contents += "\\n[Buttons]\\n";
-        if (!hasJumpSprint) contents += "JumpSprint=100\\n";
-        if (!hasWeaponSelection) contents += "WeaponSelection=100\\n";
-        if (!hasAim) contents += "Aim=100\\n";
-        if (!hasFire) contents += "Fire=100\\n";
-        if (!hasMelee) contents += "Melee=100\\n";
-        if (!hasEnterExitVehicle) contents += "EnterExitVehicle=100\\n";
-        if (!hasMap) contents += "Map=100\\n";
-        if (!hasRadar) contents += "Radar=100\\n";
-        if (!hasMovementAnalog) contents += "MovementAnalog=100\\n";
-        if (!hasVehicleAccelerate) contents += "VehicleAccelerate=100\\n";
-        if (!hasVehicleBrake) contents += "VehicleBrake=100\\n";
-        if (!hasVehicleHandbrake) contents += "VehicleHandbrake=100\\n";
-        if (!hasVehicleHorn) contents += "VehicleHorn=100\\n";
-        if (!hasVehicleSteerLeft) contents += "VehicleSteerLeft=100\\n";
-        if (!hasVehicleSteerRight) contents += "VehicleSteerRight=100\\n";
-        if (!hasVehicleCamera) contents += "VehicleCamera=100\\n";
-        if (!hasVehicleShoot) contents += "VehicleShoot=100\\n";
-        if (!hasClock) contents += "Clock=100\\n";
-        if (!hasWeaponHud) contents += "WeaponHUD=100\\n";
-        if (!hasHealth) contents += "Health=100\\n";
-        if (!hasArmour) contents += "Armour=100\\n";
+        contents += "\n[Buttons]\n";
+        if (!hasJumpSprint) contents += "JumpSprint=100\n";
+        if (!hasWeaponSelection) contents += "WeaponSelection=100\n";
+        if (!hasAim) contents += "Aim=100\n";
+        if (!hasFire) contents += "Fire=100\n";
+        if (!hasMelee) contents += "Melee=100\n";
+        if (!hasEnterExitVehicle) contents += "EnterExitVehicle=100\n";
+        if (!hasMap) contents += "Map=100\n";
+        if (!hasRadar) contents += "Radar=100\n";
+        if (!hasMovementAnalog) contents += "MovementAnalog=100\n";
+        if (!hasVehicleAccelerate) contents += "VehicleAccelerate=100\n";
+        if (!hasVehicleBrake) contents += "VehicleBrake=100\n";
+        if (!hasVehicleHandbrake) contents += "VehicleHandbrake=100\n";
+        if (!hasVehicleHorn) contents += "VehicleHorn=100\n";
+        if (!hasVehicleSteerLeft) contents += "VehicleSteerLeft=100\n";
+        if (!hasVehicleSteerRight) contents += "VehicleSteerRight=100\n";
+        if (!hasVehicleCamera) contents += "VehicleCamera=100\n";
+        if (!hasVehicleShoot) contents += "VehicleShoot=100\n";
+        if (!hasClock) contents += "Clock=100\n";
+        if (!hasWeaponHud) contents += "WeaponHUD=100\n";
+        if (!hasHealth) contents += "Health=100\n";
+        if (!hasArmour) contents += "Armour=100\n";
     }
 
     char temporaryPath[sizeof(g_ConfigPath) + 8] = {};
