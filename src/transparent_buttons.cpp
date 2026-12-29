@@ -28,6 +28,8 @@ struct Settings {
 
 Settings g_Settings;
 char g_ConfigPath[512] = {};
+bool g_WidgetsReady = false;
+bool g_EventsRegistered = false;
 
 int ClampPercent(int value) {
     return std::max(0, std::min(100, value));
@@ -163,22 +165,43 @@ void ApplyWidgetAlpha(int widgetId, int percent) {
     widget->m_Color.a = AlphaFromPercent(percent);
 }
 
+void OnWidgetsInitialized() {
+    g_WidgetsReady = true;
+}
+
 void OnWidgetsUpdated() {
-    if (!g_Settings.enabled)
+    // updateWidgetsEvent can run during early game startup before the
+    // touch-interface objects have been constructed.
+    if (!g_WidgetsReady || !g_Settings.enabled)
         return;
 
     ApplyWidgetAlpha(CTouchInterface::WIDGET_BUTTON_SPRINT, g_Settings.jumpSprint);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_SWAP_WEAPONS, g_Settings.weaponSelection);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_ENTER_TARGETING, g_Settings.aim);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_EXIT_TARGETING, g_Settings.aim);
+
+    // The normal attack button and the manual-aim shoot button are
+    // different widgets on mobile. Keep the fire and melee settings
+    // applied to their respective visible controls.
     ApplyWidgetAlpha(CTouchInterface::WIDGET_ATTACK, std::min(g_Settings.fire, g_Settings.melee));
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_SHOOT_LOOK, g_Settings.fire);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_VC_SHOOT, g_Settings.fire);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_VC_SHOOT_ALT, g_Settings.fire);
+    ApplyWidgetAlpha(CTouchInterface::WIDGET_CAR_SHOOT, g_Settings.fire);
+
     ApplyWidgetAlpha(CTouchInterface::WIDGET_ENTER_CAR, g_Settings.enterExitVehicle);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_MAP, g_Settings.map);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_RADAR, g_Settings.radar);
 }
 
 void Init() {
+    if (g_EventsRegistered)
+        return;
+
     LoadSettings();
+    // Wait for the game's widget construction before touching m_pWidgets.
+    Events::initWidgetsEvent += OnWidgetsInitialized;
     Events::updateWidgetsEvent += OnWidgetsUpdated;
+    g_EventsRegistered = true;
 }
 } // namespace TransparentButtons
