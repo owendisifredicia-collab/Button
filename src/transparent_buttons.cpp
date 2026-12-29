@@ -314,7 +314,10 @@ void RegisterHudHooks() {
     const uintptr_t gameLength = aml->GetLibLength("libGTASA.so");
     const uintptr_t offsets[] = {0x37D770, 0x37D93C, 0x37DC3C, 0x37DE18};
     for (uintptr_t offset : offsets) {
-        if (gameLength == 0 || offset >= gameLength)
+        if (gameLength < sizeof(uint32_t) ||
+            offset > gameLength - sizeof(uint32_t) ||
+            (offset & 0x3u) != 0 ||
+            !aml->HasAddrExecFlag(game + offset))
             return;
     }
 
