@@ -209,6 +209,12 @@ void ApplyWidgetAlpha(int widgetId, int percent) {
     if (!widget)
         return;
 
+    // Preserve the game's contextual visibility. GTA toggles these flags
+    // when switching between on-foot, vehicle, pause/menu and special states.
+    // Never force alpha onto a widget that the game currently has disabled.
+    if (!widget->m_bEnabled || !widget->m_bCachedEnabled)
+        return;
+
     widget->m_Color.a = AlphaFromPercent(percent);
 }
 
