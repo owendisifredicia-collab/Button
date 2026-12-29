@@ -122,11 +122,14 @@ void LoadConfig() {
     std::fclose(file);
 }
 
-int AlphaFromPercent(int percent) {
-    return (ClampPercent(percent) * 255 + 50) / 100;
+unsigned char AlphaFromPercent(int percent) {
+    return static_cast<unsigned char>((ClampPercent(percent) * 255 + 50) / 100);
 }
 
 void SetWidgetAlpha(int widgetId, int percent) {
+    if (widgetId < 0 || widgetId >= CTouchInterface::NUM_WIDGETS)
+        return;
+
     CWidget **widgets = CTouchInterface::m_pWidgets();
     if (!widgets)
         return;
@@ -135,35 +138,27 @@ void SetWidgetAlpha(int widgetId, int percent) {
     if (!widget)
         return;
 
-    // Never touch disabled/contextual widgets. GTA owns their visibility and lifecycle.
-    // This prevents swimming, reload, targeting-mode and vehicle controls from being
-    // modified while they are not part of the current HUD context.
-    if (!widget->GetEnabled())
+    // Read the SDK-declared state field directly. Avoid an imported game getter call
+    // from the per-frame callback; only alter widgets that GTA currently enables.
+    if (!widget->m_bEnabled)
         return;
 
-    // Change only visual alpha; do not modify enabled state, texture, geometry or hitbox.
-    widget->m_Color.a = static_cast<unsigned char>(AlphaFromPercent(percent));
+    // Only the RGBA alpha byte is changed. No widget state, geometry or hitbox writes.
+    widget->m_Color.a = AlphaFromPercent(percent);
 }
 
 void ApplyWidgetOpacity() {
     if (!g_initialized || !g_settings.enabled)
         return;
 
-    // Only the normal on-foot sprint/jump control belongs to this setting.
-    // Swim, dive and minigame controls are deliberately left to the game.
+    // Normal on-foot sprint/jump only; swim/dive/minigame controls remain untouched.
     SetWidgetAlpha(CTouchInterface::WIDGET_BUTTON_SPRINT, g_settings.jumpSprint);
-
     SetWidgetAlpha(CTouchInterface::WIDGET_SWAP_WEAPONS, g_settings.weaponSelection);
-
-    // Keep the active targeting control only. Do not recolor alternate shoot-look
-    // widgets, which are used by other input contexts on some HUD layouts.
     SetWidgetAlpha(CTouchInterface::WIDGET_ENTER_TARGETING, g_settings.aim);
     SetWidgetAlpha(CTouchInterface::WIDGET_EXIT_TARGETING, g_settings.aim);
 
-    // Vanilla Android uses one context-sensitive attack widget for fire/melee.
+    // Stock Android uses one context-sensitive on-foot attack widget for fire/melee.
     SetWidgetAlpha(CTouchInterface::WIDGET_ATTACK, std::min(g_settings.fire, g_settings.melee));
-
-    // The game enables this only when the player can enter/exit a vehicle.
     SetWidgetAlpha(CTouchInterface::WIDGET_ENTER_CAR, g_settings.enterExitVehicle);
     SetWidgetAlpha(CTouchInterface::WIDGET_MAP, g_settings.map);
     SetWidgetAlpha(CTouchInterface::WIDGET_RADAR, g_settings.radar);
@@ -180,8 +175,7 @@ void Init() {
         return;
     LoadConfig();
     g_initialized = true;
-
     Events::updateWidgetsEvent += OnWidgetsUpdated;
     OnWidgetsUpdated();
 }
-} // namespace TransparentButtons
+} // namespace
