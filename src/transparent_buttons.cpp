@@ -81,6 +81,20 @@ bool ParseBool(const std::string &value, bool fallback) {
     return fallback;
 }
 
+int ParsePercent(const std::string &value, int fallback) {
+    char *end = nullptr;
+    const long parsed = std::strtol(value.c_str(), &end, 10);
+    if (end == value.c_str())
+        return ClampPercent(fallback);
+    while (*end == ' ' || *end == '\\t')
+        ++end;
+    if (*end != '\\0' && *end != ';' && *end != '#')
+        return ClampPercent(fallback);
+    if (parsed < 0) return 0;
+    if (parsed > 100) return 100;
+    return static_cast<int>(parsed);
+}
+
 void LoadSettings() {
     if (!aml)
         return;
@@ -89,39 +103,29 @@ void LoadSettings() {
     if (!configDir || !*configDir)
         return;
 
-    std::snprintf(g_ConfigPath, sizeof(g_ConfigPath), "%s/TransparentButtons.ini", configDir);
+    const int pathLength = std::snprintf(g_ConfigPath, sizeof(g_ConfigPath),
+                                         "%s/TransparentButtons.ini", configDir);
+    if (pathLength <= 0 || static_cast<size_t>(pathLength) >= sizeof(g_ConfigPath))
+        return;
 
     std::ifstream input(g_ConfigPath);
-    std::string contents;
-    bool hasGeneral = false;
-    bool hasButtons = false;
-    bool hasEnabled = false;
-    bool hasJumpSprint = false;
-    bool hasWeaponSelection = false;
-    bool hasAim = false;
-    bool hasFire = false;
-    bool hasMelee = false;
-    bool hasEnterExitVehicle = false;
-    bool hasMap = false;
-    bool hasRadar = false;
-    bool hasMovementAnalog = false;
-    bool hasVehicleAccelerate = false;
-    bool hasVehicleBrake = false;
-    bool hasVehicleHandbrake = false;
-    bool hasVehicleHorn = false;
-    bool hasVehicleSteerLeft = false;
-    bool hasVehicleSteerRight = false;
-    bool hasVehicleCamera = false;
-    bool hasVehicleShoot = false;
-    bool hasClock = false;
-    bool hasWeaponHud = false;
-    bool hasHealth = false;
-    bool hasArmour = false;
-    std::string section;
+    if (!input.is_open() && aml->FileExists(g_ConfigPath))
+        return; // Existing but unreadable: never overwrite it with defaults.
 
-    std::string line;
+    std::string contents;
+    bool hasGeneral = false, hasButtons = false, hasEnabled = false;
+    bool hasJumpSprint = false, hasWeaponSelection = false, hasAim = false;
+    bool hasFire = false, hasMelee = false, hasEnterExitVehicle = false;
+    bool hasMap = false, hasRadar = false, hasMovementAnalog = false;
+    bool hasVehicleAccelerate = false, hasVehicleBrake = false;
+    bool hasVehicleHandbrake = false, hasVehicleHorn = false;
+    bool hasVehicleSteerLeft = false, hasVehicleSteerRight = false;
+    bool hasVehicleCamera = false, hasVehicleShoot = false;
+    bool hasClock = false, hasWeaponHud = false, hasHealth = false, hasArmour = false;
+    std::string section, line;
+
     while (std::getline(input, line)) {
-        contents += line + "\n";
+        contents += line + "\\n";
         const std::string trimmed = Trim(line);
         if (trimmed.empty() || trimmed[0] == ';' || trimmed[0] == '#')
             continue;
@@ -137,101 +141,99 @@ void LoadSettings() {
             continue;
         const std::string key = Trim(trimmed.substr(0, equal));
         const std::string value = Trim(trimmed.substr(equal + 1));
+
         if (section == "General" && key == "Enabled") {
             g_Settings.enabled = ParseBool(value, true);
             hasEnabled = true;
         } else if (section == "Buttons") {
-            const int parsed = std::atoi(value.c_str());
-            if (key == "JumpSprint") { g_Settings.jumpSprint = ClampPercent(parsed); hasJumpSprint = true; }
-            else if (key == "WeaponSelection") { g_Settings.weaponSelection = ClampPercent(parsed); hasWeaponSelection = true; }
-            else if (key == "Aim") { g_Settings.aim = ClampPercent(parsed); hasAim = true; }
-            else if (key == "Fire") { g_Settings.fire = ClampPercent(parsed); hasFire = true; }
-            else if (key == "Melee") { g_Settings.melee = ClampPercent(parsed); hasMelee = true; }
-            else if (key == "EnterExitVehicle") { g_Settings.enterExitVehicle = ClampPercent(parsed); hasEnterExitVehicle = true; }
-            else if (key == "Map") { g_Settings.map = ClampPercent(parsed); hasMap = true; }
-            else if (key == "Radar") { g_Settings.radar = ClampPercent(parsed); hasRadar = true; }
-            else if (key == "MovementAnalog") { g_Settings.movementAnalog = ClampPercent(parsed); hasMovementAnalog = true; }
-            else if (key == "VehicleAccelerate") { g_Settings.vehicleAccelerate = ClampPercent(parsed); hasVehicleAccelerate = true; }
-            else if (key == "VehicleBrake") { g_Settings.vehicleBrake = ClampPercent(parsed); hasVehicleBrake = true; }
-            else if (key == "VehicleHandbrake") { g_Settings.vehicleHandbrake = ClampPercent(parsed); hasVehicleHandbrake = true; }
-            else if (key == "VehicleHorn") { g_Settings.vehicleHorn = ClampPercent(parsed); hasVehicleHorn = true; }
-            else if (key == "VehicleSteerLeft") { g_Settings.vehicleSteerLeft = ClampPercent(parsed); hasVehicleSteerLeft = true; }
-            else if (key == "VehicleSteerRight") { g_Settings.vehicleSteerRight = ClampPercent(parsed); hasVehicleSteerRight = true; }
-            else if (key == "VehicleCamera") { g_Settings.vehicleCamera = ClampPercent(parsed); hasVehicleCamera = true; }
-            else if (key == "VehicleShoot") { g_Settings.vehicleShoot = ClampPercent(parsed); hasVehicleShoot = true; }
-            else if (key == "Clock") { g_Settings.clock = ClampPercent(parsed); hasClock = true; }
-            else if (key == "WeaponHUD") { g_Settings.weaponHud = ClampPercent(parsed); hasWeaponHud = true; }
-            else if (key == "Health") { g_Settings.health = ClampPercent(parsed); hasHealth = true; }
-            else if (key == "Armour") { g_Settings.armour = ClampPercent(parsed); hasArmour = true; }
+            if (key == "JumpSprint") { g_Settings.jumpSprint = ParsePercent(value, g_Settings.jumpSprint); hasJumpSprint = true; }
+            else if (key == "WeaponSelection") { g_Settings.weaponSelection = ParsePercent(value, g_Settings.weaponSelection); hasWeaponSelection = true; }
+            else if (key == "Aim") { g_Settings.aim = ParsePercent(value, g_Settings.aim); hasAim = true; }
+            else if (key == "Fire") { g_Settings.fire = ParsePercent(value, g_Settings.fire); hasFire = true; }
+            else if (key == "Melee") { g_Settings.melee = ParsePercent(value, g_Settings.melee); hasMelee = true; }
+            else if (key == "EnterExitVehicle") { g_Settings.enterExitVehicle = ParsePercent(value, g_Settings.enterExitVehicle); hasEnterExitVehicle = true; }
+            else if (key == "Map") { g_Settings.map = ParsePercent(value, g_Settings.map); hasMap = true; }
+            else if (key == "Radar") { g_Settings.radar = ParsePercent(value, g_Settings.radar); hasRadar = true; }
+            else if (key == "MovementAnalog") { g_Settings.movementAnalog = ParsePercent(value, g_Settings.movementAnalog); hasMovementAnalog = true; }
+            else if (key == "VehicleAccelerate") { g_Settings.vehicleAccelerate = ParsePercent(value, g_Settings.vehicleAccelerate); hasVehicleAccelerate = true; }
+            else if (key == "VehicleBrake") { g_Settings.vehicleBrake = ParsePercent(value, g_Settings.vehicleBrake); hasVehicleBrake = true; }
+            else if (key == "VehicleHandbrake") { g_Settings.vehicleHandbrake = ParsePercent(value, g_Settings.vehicleHandbrake); hasVehicleHandbrake = true; }
+            else if (key == "VehicleHorn") { g_Settings.vehicleHorn = ParsePercent(value, g_Settings.vehicleHorn); hasVehicleHorn = true; }
+            else if (key == "VehicleSteerLeft") { g_Settings.vehicleSteerLeft = ParsePercent(value, g_Settings.vehicleSteerLeft); hasVehicleSteerLeft = true; }
+            else if (key == "VehicleSteerRight") { g_Settings.vehicleSteerRight = ParsePercent(value, g_Settings.vehicleSteerRight); hasVehicleSteerRight = true; }
+            else if (key == "VehicleCamera") { g_Settings.vehicleCamera = ParsePercent(value, g_Settings.vehicleCamera); hasVehicleCamera = true; }
+            else if (key == "VehicleShoot") { g_Settings.vehicleShoot = ParsePercent(value, g_Settings.vehicleShoot); hasVehicleShoot = true; }
+            else if (key == "Clock") { g_Settings.clock = ParsePercent(value, g_Settings.clock); hasClock = true; }
+            else if (key == "WeaponHUD") { g_Settings.weaponHud = ParsePercent(value, g_Settings.weaponHud); hasWeaponHud = true; }
+            else if (key == "Health") { g_Settings.health = ParsePercent(value, g_Settings.health); hasHealth = true; }
+            else if (key == "Armour") { g_Settings.armour = ParsePercent(value, g_Settings.armour); hasArmour = true; }
         }
     }
+    if (input.is_open() && input.bad())
+        return;
     input.close();
 
-    std::string additions;
-    if (!hasGeneral) additions += "[General]\n";
-    if (!hasEnabled) additions += "Enabled=1\n";
-    if (!hasButtons) additions += "\n[Buttons]\n";
-    if (!hasJumpSprint) additions += "JumpSprint=100\n";
-    if (!hasWeaponSelection) additions += "WeaponSelection=100\n";
-    if (!hasAim) additions += "Aim=100\n";
-    if (!hasFire) additions += "Fire=100\n";
-    if (!hasMelee) additions += "Melee=100\n";
-    if (!hasEnterExitVehicle) additions += "EnterExitVehicle=100\n";
-    if (!hasMap) additions += "Map=100\n";
-    if (!hasRadar) additions += "Radar=100\n";
-    if (!hasMovementAnalog) additions += "MovementAnalog=100\n";
-    if (!hasVehicleAccelerate) additions += "VehicleAccelerate=100\n";
-    if (!hasVehicleBrake) additions += "VehicleBrake=100\n";
-    if (!hasVehicleHandbrake) additions += "VehicleHandbrake=100\n";
-    if (!hasVehicleHorn) additions += "VehicleHorn=100\n";
-    if (!hasVehicleSteerLeft) additions += "VehicleSteerLeft=100\n";
-    if (!hasVehicleSteerRight) additions += "VehicleSteerRight=100\n";
-    if (!hasVehicleCamera) additions += "VehicleCamera=100\n";
-    if (!hasVehicleShoot) additions += "VehicleShoot=100\n";
-    if (!hasClock) additions += "Clock=100\n";
-    if (!hasWeaponHud) additions += "WeaponHUD=100\n";
-    if (!hasHealth) additions += "Health=100\n";
-    if (!hasArmour) additions += "Armour=100\n";
+    const bool missingButtons =
+        !hasButtons || !hasJumpSprint || !hasWeaponSelection || !hasAim || !hasFire ||
+        !hasMelee || !hasEnterExitVehicle || !hasMap || !hasRadar || !hasMovementAnalog ||
+        !hasVehicleAccelerate || !hasVehicleBrake || !hasVehicleHandbrake || !hasVehicleHorn ||
+        !hasVehicleSteerLeft || !hasVehicleSteerRight || !hasVehicleCamera || !hasVehicleShoot ||
+        !hasClock || !hasWeaponHud || !hasHealth || !hasArmour;
+    if (hasGeneral && hasEnabled && !missingButtons)
+        return;
 
-    if (!additions.empty()) {
-        if (!contents.empty() && contents.back() != '\n')
-            contents += "\n";
-        if (!hasGeneral || !hasEnabled) {
-            contents += "\n[General]\n";
-            if (!hasEnabled) contents += "Enabled=1\n";
-        }
-        if (!hasButtons || !hasJumpSprint || !hasWeaponSelection || !hasAim || !hasFire ||
-            !hasMelee || !hasEnterExitVehicle || !hasMap || !hasRadar || !hasMovementAnalog ||
-            !hasVehicleAccelerate || !hasVehicleBrake || !hasVehicleHandbrake || !hasVehicleHorn ||
-            !hasVehicleSteerLeft || !hasVehicleSteerRight || !hasVehicleCamera || !hasVehicleShoot ||
-            !hasClock || !hasWeaponHud || !hasHealth || !hasArmour) {
-            contents += "\n[Buttons]\n";
-            if (!hasJumpSprint) contents += "JumpSprint=100\n";
-            if (!hasWeaponSelection) contents += "WeaponSelection=100\n";
-            if (!hasAim) contents += "Aim=100\n";
-            if (!hasFire) contents += "Fire=100\n";
-            if (!hasMelee) contents += "Melee=100\n";
-            if (!hasEnterExitVehicle) contents += "EnterExitVehicle=100\n";
-            if (!hasMap) contents += "Map=100\n";
-            if (!hasRadar) contents += "Radar=100\n";
-            if (!hasMovementAnalog) contents += "MovementAnalog=100\n";
-            if (!hasVehicleAccelerate) contents += "VehicleAccelerate=100\n";
-            if (!hasVehicleBrake) contents += "VehicleBrake=100\n";
-            if (!hasVehicleHandbrake) contents += "VehicleHandbrake=100\n";
-            if (!hasVehicleHorn) contents += "VehicleHorn=100\n";
-            if (!hasVehicleSteerLeft) contents += "VehicleSteerLeft=100\n";
-            if (!hasVehicleSteerRight) contents += "VehicleSteerRight=100\n";
-            if (!hasVehicleCamera) contents += "VehicleCamera=100\n";
-            if (!hasVehicleShoot) contents += "VehicleShoot=100\n";
-            if (!hasClock) contents += "Clock=100\n";
-            if (!hasWeaponHud) contents += "WeaponHUD=100\n";
-            if (!hasHealth) contents += "Health=100\n";
-            if (!hasArmour) contents += "Armour=100\n";
-        }
-        std::ofstream output(g_ConfigPath, std::ios::out | std::ios::trunc);
-        if (output)
-            output << contents;
+    if (!contents.empty() && contents.back() != '\\n')
+        contents += "\\n";
+    if (!hasGeneral || !hasEnabled) {
+        contents += "\\n[General]\\n";
+        if (!hasEnabled) contents += "Enabled=1\\n";
     }
+    if (missingButtons) {
+        contents += "\\n[Buttons]\\n";
+        if (!hasJumpSprint) contents += "JumpSprint=100\\n";
+        if (!hasWeaponSelection) contents += "WeaponSelection=100\\n";
+        if (!hasAim) contents += "Aim=100\\n";
+        if (!hasFire) contents += "Fire=100\\n";
+        if (!hasMelee) contents += "Melee=100\\n";
+        if (!hasEnterExitVehicle) contents += "EnterExitVehicle=100\\n";
+        if (!hasMap) contents += "Map=100\\n";
+        if (!hasRadar) contents += "Radar=100\\n";
+        if (!hasMovementAnalog) contents += "MovementAnalog=100\\n";
+        if (!hasVehicleAccelerate) contents += "VehicleAccelerate=100\\n";
+        if (!hasVehicleBrake) contents += "VehicleBrake=100\\n";
+        if (!hasVehicleHandbrake) contents += "VehicleHandbrake=100\\n";
+        if (!hasVehicleHorn) contents += "VehicleHorn=100\\n";
+        if (!hasVehicleSteerLeft) contents += "VehicleSteerLeft=100\\n";
+        if (!hasVehicleSteerRight) contents += "VehicleSteerRight=100\\n";
+        if (!hasVehicleCamera) contents += "VehicleCamera=100\\n";
+        if (!hasVehicleShoot) contents += "VehicleShoot=100\\n";
+        if (!hasClock) contents += "Clock=100\\n";
+        if (!hasWeaponHud) contents += "WeaponHUD=100\\n";
+        if (!hasHealth) contents += "Health=100\\n";
+        if (!hasArmour) contents += "Armour=100\\n";
+    }
+
+    char temporaryPath[sizeof(g_ConfigPath) + 8] = {};
+    const int temporaryLength = std::snprintf(temporaryPath, sizeof(temporaryPath),
+                                              "%s.tmp", g_ConfigPath);
+    if (temporaryLength <= 0 || static_cast<size_t>(temporaryLength) >= sizeof(temporaryPath))
+        return;
+
+    {
+        std::ofstream output(temporaryPath, std::ios::out | std::ios::trunc);
+        if (!output)
+            return;
+        output.write(contents.data(), static_cast<std::streamsize>(contents.size()));
+        output.flush();
+        if (!output.good()) {
+            output.close();
+            std::remove(temporaryPath);
+            return;
+        }
+    }
+
+    if (std::rename(temporaryPath, g_ConfigPath) != 0)
+        std::remove(temporaryPath);
 }
 } // namespace
 
