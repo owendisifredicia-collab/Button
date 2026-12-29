@@ -1,8 +1,15 @@
 #include "transparent_buttons.h"
+#include <game_sa/Events.h>
 
-// Diagnostic baseline: deliberately performs no game-memory access and installs
-// no hooks. This isolates AML module loading from touch-widget integration.
 namespace TransparentButtons {
+namespace {
+void OnWidgetsUpdated() {
+    // Stage 1 diagnostic: prove the AML-PSDK widget event can be registered
+    // and called without touching CTouchInterface or any CWidget memory.
+}
+}
+
 void Init() {
+    Events::updateWidgetsEvent += OnWidgetsUpdated;
 }
 } // namespace TransparentButtons
