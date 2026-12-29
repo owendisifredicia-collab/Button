@@ -74,9 +74,15 @@ std::string Trim(const std::string &value) {
 }
 
 bool ParseBool(const std::string &value, bool fallback) {
-    if (value == "1" || value == "true" || value == "TRUE" || value == "yes" || value == "YES")
+    std::string normalized = Trim(value);
+    const size_t comment = normalized.find_first_of(";#");
+    if (comment != std::string::npos)
+        normalized = Trim(normalized.substr(0, comment));
+    std::transform(normalized.begin(), normalized.end(), normalized.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    if (normalized == "1" || normalized == "true" || normalized == "yes")
         return true;
-    if (value == "0" || value == "false" || value == "FALSE" || value == "no" || value == "NO")
+    if (normalized == "0" || normalized == "false" || normalized == "no")
         return false;
     return fallback;
 }
