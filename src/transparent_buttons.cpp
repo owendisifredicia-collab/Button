@@ -22,12 +22,10 @@ namespace {
 struct Settings {
     bool enabled = true;
     int jumpSprint = 100;
-    int weaponSelection = 100;
     int aim = 100;
     int fire = 100;
     int melee = 100;
     int enterExitVehicle = 100;
-    int map = 100;
     int radar = 100;
     int movementAnalog = 100;
     int vehicleAccelerate = 100;
@@ -122,9 +120,9 @@ void SaveSettings() {
     std::ofstream out(temporaryPath, std::ios::out | std::ios::trunc);
     if (!out) return;
     out << "[General]\nEnabled=" << (g_Settings.enabled ? 1 : 0) << "\n\n[Buttons]\n"
-        << "JumpSprint=" << g_Settings.jumpSprint << "\n" << "WeaponSelection=" << g_Settings.weaponSelection << "\n"
+        << "JumpSprint=" << g_Settings.jumpSprint << "\n"
         << "Aim=" << g_Settings.aim << "\n" << "Fire=" << g_Settings.fire << "\n" << "Melee=" << g_Settings.melee << "\n"
-        << "EnterExitVehicle=" << g_Settings.enterExitVehicle << "\n" << "Map=" << g_Settings.map << "\n"
+        << "EnterExitVehicle=" << g_Settings.enterExitVehicle << "\n"
         << "Radar=" << g_Settings.radar << "\n" << "MovementAnalog=" << g_Settings.movementAnalog << "\n"
         << "VehicleAccelerate=" << g_Settings.vehicleAccelerate << "\n" << "VehicleBrake=" << g_Settings.vehicleBrake << "\n"
         << "VehicleHandbrake=" << g_Settings.vehicleHandbrake << "\n" << "VehicleHorn=" << g_Settings.vehicleHorn << "\n"
@@ -140,10 +138,13 @@ void SaveSettings() {
 
 void DrawSetting(const char *label, int *value) {
     if (!value) return;
+    const float columnWidth = ImGui::GetColumnWidth();
+    const float labelWidth = std::clamp(columnWidth * 0.34f, 112.0f, 170.0f);
+    const float sliderWidth = std::clamp(columnWidth * 0.36f, 100.0f, 170.0f);
     ImGui::PushID(label);
     ImGui::TextUnformatted(label);
-    ImGui::SameLine(180.0f);
-    ImGui::SetNextItemWidth(170.0f);
+    ImGui::SameLine(labelWidth);
+    ImGui::SetNextItemWidth(sliderWidth);
     ImGui::SliderInt("##value", value, 0, 100, "%d%%");
     ImGui::SameLine();
     if (ImGui::SmallButton("-")) *value = ClampPercent(*value - 5);
@@ -153,63 +154,91 @@ void DrawSetting(const char *label, int *value) {
 }
 
 void DrawOverlay() {
-    // GTA SA Android pause state; do not expose the editor during gameplay.
     if (!CTimer::m_UserPause) {
         g_OverlayOpen = false;
         return;
     }
 
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
     const float scale = std::clamp(static_cast<float>(RsGlobal.maximumHeight) / 720.0f, 0.8f, 2.0f);
-    ImGui::SetNextWindowPos(ImVec2(14.0f * scale, 14.0f * scale), ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.78f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(9.0f * scale, 5.0f * scale));
-    if (ImGui::Begin("##TransparentButtonsTag", nullptr,
-                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
-                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
-        ImGui::TextColored(ImVec4(0.55f, 0.88f, 0.62f, 1.0f), "●");
-        ImGui::SameLine();
-        if (ImGui::SmallButton("TRANSPARENT BUTTONS")) g_OverlayOpen = !g_OverlayOpen;
-    }
-    ImGui::End();
-    ImGui::PopStyleVar();
-    if (!g_OverlayOpen) return;
-
-    ImGui::SetNextWindowPos(ImVec2(14.0f * scale, 58.0f * scale), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(430.0f * scale, 0.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Transparent Buttons", &g_OverlayOpen, ImGuiWindowFlags_NoCollapse)) {
-        ImGui::TextDisabled("LIVE PREVIEW  |  0-100%%");
-        ImGui::Separator();
-        if (ImGui::BeginChild("##settings", ImVec2(0, 390.0f * scale), ImGuiChildFlags_Borders)) {
-            DrawSetting("Jump / Sprint", &g_Settings.jumpSprint);
-            DrawSetting("Weapon Switch Button", &g_Settings.weaponSelection);
-            DrawSetting("Aim", &g_Settings.aim);
-            DrawSetting("Fire", &g_Settings.fire);
-            DrawSetting("Melee", &g_Settings.melee);
-            DrawSetting("Enter / Exit Vehicle", &g_Settings.enterExitVehicle);
-            DrawSetting("Map Button", &g_Settings.map);
-            DrawSetting("Radar HUD", &g_Settings.radar);
-            DrawSetting("Movement Analog", &g_Settings.movementAnalog);
-            DrawSetting("Vehicle Accelerate", &g_Settings.vehicleAccelerate);
-            DrawSetting("Vehicle Brake", &g_Settings.vehicleBrake);
-            DrawSetting("Vehicle Handbrake", &g_Settings.vehicleHandbrake);
-            DrawSetting("Vehicle Horn", &g_Settings.vehicleHorn);
-            DrawSetting("Vehicle Steer Left", &g_Settings.vehicleSteerLeft);
-            DrawSetting("Vehicle Steer Right", &g_Settings.vehicleSteerRight);
-            DrawSetting("Vehicle Camera", &g_Settings.vehicleCamera);
-            DrawSetting("Vehicle Shoot", &g_Settings.vehicleShoot);
-            DrawSetting("Clock", &g_Settings.clock);
-            DrawSetting("Weapon Icon & Ammo", &g_Settings.weaponHud);
-            DrawSetting("Health", &g_Settings.health);
-            DrawSetting("Armour", &g_Settings.armour);
+    if (!g_OverlayOpen) {
+        ImGui::SetNextWindowPos(ImVec2(14.0f * scale, 14.0f * scale), ImGuiCond_Always);
+        ImGui::SetNextWindowBgAlpha(0.78f);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(9.0f * scale, 5.0f * scale));
+        if (ImGui::Begin("##TransparentButtonsTag", nullptr,
+                         ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing)) {
+            ImGui::TextColored(ImVec4(0.55f, 0.88f, 0.62f, 1.0f), "●");
+            ImGui::SameLine();
+            if (ImGui::SmallButton("TRANSPARENT BUTTONS")) g_OverlayOpen = true;
         }
-        ImGui::EndChild();
+        ImGui::End();
+        ImGui::PopStyleVar();
+        return;
+    }
+
+    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(display, ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.96f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f * scale, 12.0f * scale));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
+    if (ImGui::Begin("Transparent Buttons Editor", nullptr, flags)) {
+        ImGui::Text("TRANSPARENT BUTTONS");
+        ImGui::SameLine();
+        ImGui::TextDisabled("LIVE PREVIEW  |  0-100%%");
+        ImGui::SameLine(display.x - 105.0f * scale);
+        if (ImGui::Button("CLOSE", ImVec2(88.0f * scale, 32.0f * scale))) g_OverlayOpen = false;
+        ImGui::Separator();
+
+        ImGui::Columns(3, "##settings_columns", false);
+        DrawSetting("Jump / Sprint", &g_Settings.jumpSprint);
+        ImGui::NextColumn();
+        DrawSetting("Aim", &g_Settings.aim);
+        ImGui::NextColumn();
+        DrawSetting("Fire", &g_Settings.fire);
+        ImGui::NextColumn();
+        DrawSetting("Melee", &g_Settings.melee);
+        ImGui::NextColumn();
+        DrawSetting("Enter / Exit Vehicle", &g_Settings.enterExitVehicle);
+        ImGui::NextColumn();
+        DrawSetting("Radar HUD", &g_Settings.radar);
+        ImGui::NextColumn();
+        DrawSetting("Movement Analog", &g_Settings.movementAnalog);
+        ImGui::NextColumn();
+        DrawSetting("Vehicle Accelerate", &g_Settings.vehicleAccelerate);
+        ImGui::NextColumn();
+        DrawSetting("Vehicle Brake", &g_Settings.vehicleBrake);
+        ImGui::NextColumn();
+        DrawSetting("Vehicle Handbrake", &g_Settings.vehicleHandbrake);
+        ImGui::NextColumn();
+        DrawSetting("Vehicle Horn", &g_Settings.vehicleHorn);
+        ImGui::NextColumn();
+        DrawSetting("Vehicle Steer Left", &g_Settings.vehicleSteerLeft);
+        ImGui::NextColumn();
+        DrawSetting("Vehicle Steer Right", &g_Settings.vehicleSteerRight);
+        ImGui::NextColumn();
+        DrawSetting("Vehicle Camera", &g_Settings.vehicleCamera);
+        ImGui::NextColumn();
+        DrawSetting("Vehicle Shoot", &g_Settings.vehicleShoot);
+        ImGui::NextColumn();
+        DrawSetting("Clock", &g_Settings.clock);
+        ImGui::NextColumn();
+        DrawSetting("Weapon HUD", &g_Settings.weaponHud);
+        ImGui::NextColumn();
+        DrawSetting("Health", &g_Settings.health);
+        ImGui::NextColumn();
+        DrawSetting("Armour", &g_Settings.armour);
+        ImGui::Columns(1);
+
+        ImGui::Separator();
         if (ImGui::Button("SAVE INI", ImVec2(120.0f * scale, 36.0f * scale))) SaveSettings();
         ImGui::SameLine();
         if (ImGui::Button("RESET 100%", ImVec2(130.0f * scale, 36.0f * scale))) g_Settings = Settings{};
-        ImGui::SameLine();
-        if (ImGui::Button("CLOSE", ImVec2(100.0f * scale, 36.0f * scale))) g_OverlayOpen = false;
     }
     ImGui::End();
+    ImGui::PopStyleVar(2);
 }
 
 void LoadSettings() {
@@ -231,9 +260,9 @@ void LoadSettings() {
 
     std::string contents;
     bool hasGeneral = false, hasButtons = false, hasEnabled = false;
-    bool hasJumpSprint = false, hasWeaponSelection = false, hasAim = false;
+    bool hasJumpSprint = false, hasAim = false;
     bool hasFire = false, hasMelee = false, hasEnterExitVehicle = false;
-    bool hasMap = false, hasRadar = false, hasMovementAnalog = false;
+    bool hasRadar = false, hasMovementAnalog = false;
     bool hasVehicleAccelerate = false, hasVehicleBrake = false;
     bool hasVehicleHandbrake = false, hasVehicleHorn = false;
     bool hasVehicleSteerLeft = false, hasVehicleSteerRight = false;
@@ -264,12 +293,10 @@ void LoadSettings() {
             hasEnabled = true;
         } else if (section == "Buttons") {
             if (key == "JumpSprint") { g_Settings.jumpSprint = ParsePercent(value, g_Settings.jumpSprint); hasJumpSprint = true; }
-            else if (key == "WeaponSelection") { g_Settings.weaponSelection = ParsePercent(value, g_Settings.weaponSelection); hasWeaponSelection = true; }
             else if (key == "Aim") { g_Settings.aim = ParsePercent(value, g_Settings.aim); hasAim = true; }
             else if (key == "Fire") { g_Settings.fire = ParsePercent(value, g_Settings.fire); hasFire = true; }
             else if (key == "Melee") { g_Settings.melee = ParsePercent(value, g_Settings.melee); hasMelee = true; }
             else if (key == "EnterExitVehicle") { g_Settings.enterExitVehicle = ParsePercent(value, g_Settings.enterExitVehicle); hasEnterExitVehicle = true; }
-            else if (key == "Map") { g_Settings.map = ParsePercent(value, g_Settings.map); hasMap = true; }
             else if (key == "Radar") { g_Settings.radar = ParsePercent(value, g_Settings.radar); hasRadar = true; }
             else if (key == "MovementAnalog") { g_Settings.movementAnalog = ParsePercent(value, g_Settings.movementAnalog); hasMovementAnalog = true; }
             else if (key == "VehicleAccelerate") { g_Settings.vehicleAccelerate = ParsePercent(value, g_Settings.vehicleAccelerate); hasVehicleAccelerate = true; }
@@ -291,8 +318,8 @@ void LoadSettings() {
     input.close();
 
     const bool missingButtons =
-        !hasButtons || !hasJumpSprint || !hasWeaponSelection || !hasAim || !hasFire ||
-        !hasMelee || !hasEnterExitVehicle || !hasMap || !hasRadar || !hasMovementAnalog ||
+        !hasButtons || !hasJumpSprint || !hasAim || !hasFire ||
+        !hasMelee || !hasEnterExitVehicle || !hasRadar || !hasMovementAnalog ||
         !hasVehicleAccelerate || !hasVehicleBrake || !hasVehicleHandbrake || !hasVehicleHorn ||
         !hasVehicleSteerLeft || !hasVehicleSteerRight || !hasVehicleCamera || !hasVehicleShoot ||
         !hasClock || !hasWeaponHud || !hasHealth || !hasArmour;
@@ -308,12 +335,10 @@ void LoadSettings() {
     if (missingButtons) {
         contents += "\n[Buttons]\n";
         if (!hasJumpSprint) contents += "JumpSprint=100\n";
-        if (!hasWeaponSelection) contents += "WeaponSelection=100\n";
         if (!hasAim) contents += "Aim=100\n";
         if (!hasFire) contents += "Fire=100\n";
         if (!hasMelee) contents += "Melee=100\n";
         if (!hasEnterExitVehicle) contents += "EnterExitVehicle=100\n";
-        if (!hasMap) contents += "Map=100\n";
         if (!hasRadar) contents += "Radar=100\n";
         if (!hasMovementAnalog) contents += "MovementAnalog=100\n";
         if (!hasVehicleAccelerate) contents += "VehicleAccelerate=100\n";
@@ -426,7 +451,6 @@ void HookWeaponAmmo(void *self, void *ped, CRect rect, float alpha) {
 int PercentForWidgetId(int id) {
     switch (id) {
         case CTouchInterface::WIDGET_BUTTON_SPRINT: return g_Settings.jumpSprint;
-        case CTouchInterface::WIDGET_SWAP_WEAPONS: return g_Settings.weaponSelection;
         case CTouchInterface::WIDGET_ENTER_TARGETING:
         case CTouchInterface::WIDGET_EXIT_TARGETING: return g_Settings.aim;
         case CTouchInterface::WIDGET_ATTACK: return std::min(g_Settings.fire, g_Settings.melee);
@@ -437,7 +461,6 @@ int PercentForWidgetId(int id) {
         case CTouchInterface::WIDGET_VEHICLE_SHOOT_LEFT:
         case CTouchInterface::WIDGET_VEHICLE_SHOOT_RIGHT: return g_Settings.fire;
         case CTouchInterface::WIDGET_ENTER_CAR: return g_Settings.enterExitVehicle;
-        case CTouchInterface::WIDGET_MAP: return g_Settings.map;
         case CTouchInterface::WIDGET_RADAR: return g_Settings.radar;
         case CTouchInterface::WIDGET_PED_MOVE: return g_Settings.movementAnalog;
         case CTouchInterface::WIDGET_ACCELERATE: return g_Settings.vehicleAccelerate;
@@ -596,7 +619,6 @@ void OnWidgetsUpdated() {
         return;
 
     ApplyWidgetAlpha(CTouchInterface::WIDGET_BUTTON_SPRINT, g_Settings.jumpSprint);
-    ApplyWidgetAlpha(CTouchInterface::WIDGET_SWAP_WEAPONS, g_Settings.weaponSelection);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_ENTER_TARGETING, g_Settings.aim);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_EXIT_TARGETING, g_Settings.aim);
 
@@ -610,7 +632,6 @@ void OnWidgetsUpdated() {
     ApplyWidgetAlpha(CTouchInterface::WIDGET_CAR_SHOOT, g_Settings.fire);
 
     ApplyWidgetAlpha(CTouchInterface::WIDGET_ENTER_CAR, g_Settings.enterExitVehicle);
-    ApplyWidgetAlpha(CTouchInterface::WIDGET_MAP, g_Settings.map);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_RADAR, g_Settings.radar);
 
     // PlayerInfo is widget 160. Its native draw path uses m_Color.a
