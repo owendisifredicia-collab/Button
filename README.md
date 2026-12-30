@@ -46,3 +46,7 @@ Map and radar are separate native widgets. Jump/sprint applies to the sprint, sw
 
 ## Compatibility / status
 Target: GTA SA Android v2.10 ARM64 (AML). The source targets the public AML Plugin-SDK layout. Runtime verification on a device is still required; Android game builds may differ in widget behavior.
+
+## In-game editor
+
+Open the pause menu and select **Transparent Buttons** (also available from Settings). Each control has a native slider plus decrement/increment rows in 5% steps. Changes preview immediately; use **Save to TransparentButtons.ini** to persist them or **Reset all to 100%** to restore defaults. The editor is a native game menu page and does not draw an overlay during gameplay.
