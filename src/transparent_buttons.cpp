@@ -44,7 +44,7 @@ struct Settings {
 Settings g_Settings;
 Menu::List *g_EditorList = nullptr;
 std::array<Menu::Item *, 22> g_EditorItems{};
-struct StepData { int *value; int delta; };
+struct StepData { int *value; int delta; Menu::Item *item; };
 std::array<StepData, 44> g_StepData{};
 char g_ConfigPath[512] = {};
 bool g_WidgetsReady = false;
@@ -160,7 +160,7 @@ void OnSliderChanged(int, int value, void *data) {
 void OnStepPressed(void *data) {
     if (!data) return;
     StepData *step = static_cast<StepData *>(data);
-    if (step->value) *step->value = ClampPercent(*step->value + step->delta);
+    if (step->value) { *step->value = ClampPercent(*step->value + step->delta); if (step->item) step->item->SetValue(*step->value); }
 }
 void ResetSettings(void *) {
     g_Settings = Settings{};
@@ -171,8 +171,8 @@ void SaveSettingsPressed(void *) { SaveSettings(); }
 void AddEditorSetting(const char *name, int *value, size_t index) {
     if (!g_EditorList || !value || index >= g_EditorItems.size()) return;
     const size_t base = index * 2;
-    g_StepData[base] = {value, -5};
-    g_StepData[base + 1] = {value, 5};
+    g_StepData[base] = {value, -5, nullptr};
+    g_StepData[base + 1] = {value, 5, nullptr};
     const std::string minus = std::string("- 5%  ") + name;
     const std::string plus = std::string("+ 5%  ") + name;
     g_EditorList->AddButton(minus.c_str(), OnStepPressed, &g_StepData[base]);
