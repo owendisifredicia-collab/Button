@@ -154,7 +154,7 @@ void DrawSetting(const char *label, int *value) {
 
 void DrawOverlay() {
     // GTA SA Android pause state; do not expose the editor during gameplay.
-    if (!CTimer::m_UserPause()) {
+    if (!CTimer::m_UserPause) {
         g_OverlayOpen = false;
         return;
     }
@@ -177,7 +177,7 @@ void DrawOverlay() {
     ImGui::SetNextWindowPos(ImVec2(14.0f * scale, 58.0f * scale), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(430.0f * scale, 0.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Transparent Buttons", &g_OverlayOpen, ImGuiWindowFlags_NoCollapse)) {
-        ImGui::TextDisabled("LIVE PREVIEW  |  0-100%");
+        ImGui::TextDisabled("LIVE PREVIEW  |  0-100%%");
         ImGui::Separator();
         if (ImGui::BeginChild("##settings", ImVec2(0, 390.0f * scale), ImGuiChildFlags_Borders)) {
             DrawSetting("Jump / Sprint", &g_Settings.jumpSprint);
