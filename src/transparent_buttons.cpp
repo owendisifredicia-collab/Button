@@ -3,8 +3,10 @@
 #include <mod/amlmod.h>
 #include <plugin-sdk/game_sa/Events.h>
 #include <plugin-sdk/game_sa/other/Widgets.h>
+#include <mod/menu/menu.h>
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -40,6 +42,10 @@ struct Settings {
 };
 
 Settings g_Settings;
+Menu::List *g_EditorList = nullptr;
+std::array<Menu::Item *, 22> g_EditorItems{};
+struct StepData { int *value; int delta; };
+std::array<StepData, 44> g_StepData{};
 char g_ConfigPath[512] = {};
 bool g_WidgetsReady = false;
 bool g_EventsRegistered = false;
@@ -104,6 +110,106 @@ int ParsePercent(const std::string &value, int fallback) {
     if (parsed < 0) return 0;
     if (parsed > 100) return 100;
     return static_cast<int>(parsed);
+}
+
+
+const char *FormatPercent(int value, void *) {
+    static char text[8];
+    std::snprintf(text, sizeof(text), "%d%%", ClampPercent(value));
+    return text;
+}
+
+void SaveSettings() {
+    if (!g_ConfigPath[0]) return;
+    char temporaryPath[sizeof(g_ConfigPath) + 8] = {};
+    const int n = std::snprintf(temporaryPath, sizeof(temporaryPath), "%s.tmp", g_ConfigPath);
+    if (n <= 0 || static_cast<size_t>(n) >= sizeof(temporaryPath)) return;
+    std::ofstream out(temporaryPath, std::ios::out | std::ios::trunc);
+    if (!out) return;
+    out << "[General]\nEnabled=" << (g_Settings.enabled ? 1 : 0) << "\n\n[Buttons]\n"
+        << "JumpSprint=" << g_Settings.jumpSprint << "\n"
+        << "WeaponSelection=" << g_Settings.weaponSelection << "\n"
+        << "Aim=" << g_Settings.aim << "\n"
+        << "Fire=" << g_Settings.fire << "\n"
+        << "Melee=" << g_Settings.melee << "\n"
+        << "EnterExitVehicle=" << g_Settings.enterExitVehicle << "\n"
+        << "Map=" << g_Settings.map << "\n"
+        << "Radar=" << g_Settings.radar << "\n"
+        << "MovementAnalog=" << g_Settings.movementAnalog << "\n"
+        << "VehicleAccelerate=" << g_Settings.vehicleAccelerate << "\n"
+        << "VehicleBrake=" << g_Settings.vehicleBrake << "\n"
+        << "VehicleHandbrake=" << g_Settings.vehicleHandbrake << "\n"
+        << "VehicleHorn=" << g_Settings.vehicleHorn << "\n"
+        << "VehicleSteerLeft=" << g_Settings.vehicleSteerLeft << "\n"
+        << "VehicleSteerRight=" << g_Settings.vehicleSteerRight << "\n"
+        << "VehicleCamera=" << g_Settings.vehicleCamera << "\n"
+        << "VehicleShoot=" << g_Settings.vehicleShoot << "\n"
+        << "Clock=" << g_Settings.clock << "\n"
+        << "WeaponHUD=" << g_Settings.weaponHud << "\n"
+        << "Health=" << g_Settings.health << "\n"
+        << "Armour=" << g_Settings.armour << "\n";
+    out.flush();
+    if (!out.good()) { out.close(); std::remove(temporaryPath); return; }
+    out.close();
+    if (std::rename(temporaryPath, g_ConfigPath) != 0) std::remove(temporaryPath);
+}
+
+void OnSliderChanged(int, int value, void *data) {
+    if (data) *static_cast<int *>(data) = ClampPercent(value);
+}
+void OnStepPressed(void *data) {
+    if (!data) return;
+    StepData *step = static_cast<StepData *>(data);
+    if (step->value) *step->value = ClampPercent(*step->value + step->delta);
+}
+void ResetSettings(void *) {
+    g_Settings = Settings{};
+    for (Menu::Item *item : g_EditorItems) if (item) item->SetValue(100);
+}
+void SaveSettingsPressed(void *) { SaveSettings(); }
+
+void AddEditorSetting(const char *name, int *value, size_t index) {
+    if (!g_EditorList || !value || index >= g_EditorItems.size()) return;
+    const size_t base = index * 2;
+    g_StepData[base] = {value, -5};
+    g_StepData[base + 1] = {value, 5};
+    const std::string minus = std::string("- 5%  ") + name;
+    const std::string plus = std::string("+ 5%  ") + name;
+    g_EditorList->AddButton(minus.c_str(), OnStepPressed, &g_StepData[base]);
+    g_EditorItems[index] = g_EditorList->AddSlider(name, 0, 100, *value,
+                                                   OnSliderChanged, value, FormatPercent);
+    g_EditorList->AddButton(plus.c_str(), OnStepPressed, &g_StepData[base + 1]);
+}
+
+void InitEditorMenu() {
+    if (g_EditorList) return;
+    g_EditorList = Menu::NewList("Transparent Buttons");
+    size_t i = 0;
+    AddEditorSetting("Jump / Sprint", &g_Settings.jumpSprint, i++);
+    AddEditorSetting("Weapon Selection", &g_Settings.weaponSelection, i++);
+    AddEditorSetting("Aim", &g_Settings.aim, i++);
+    AddEditorSetting("Fire", &g_Settings.fire, i++);
+    AddEditorSetting("Melee", &g_Settings.melee, i++);
+    AddEditorSetting("Enter / Exit Vehicle", &g_Settings.enterExitVehicle, i++);
+    AddEditorSetting("Map", &g_Settings.map, i++);
+    AddEditorSetting("Radar", &g_Settings.radar, i++);
+    AddEditorSetting("Movement Analog", &g_Settings.movementAnalog, i++);
+    AddEditorSetting("Vehicle Accelerate", &g_Settings.vehicleAccelerate, i++);
+    AddEditorSetting("Vehicle Brake", &g_Settings.vehicleBrake, i++);
+    AddEditorSetting("Vehicle Handbrake", &g_Settings.vehicleHandbrake, i++);
+    AddEditorSetting("Vehicle Horn", &g_Settings.vehicleHorn, i++);
+    AddEditorSetting("Vehicle Steer Left", &g_Settings.vehicleSteerLeft, i++);
+    AddEditorSetting("Vehicle Steer Right", &g_Settings.vehicleSteerRight, i++);
+    AddEditorSetting("Vehicle Camera", &g_Settings.vehicleCamera, i++);
+    AddEditorSetting("Vehicle Shoot", &g_Settings.vehicleShoot, i++);
+    AddEditorSetting("Clock", &g_Settings.clock, i++);
+    AddEditorSetting("Weapon HUD", &g_Settings.weaponHud, i++);
+    AddEditorSetting("Health", &g_Settings.health, i++);
+    AddEditorSetting("Armour", &g_Settings.armour, i++);
+    g_EditorList->AddButton("Save to TransparentButtons.ini", SaveSettingsPressed);
+    g_EditorList->AddButton("Reset all to 100%", ResetSettings);
+    Menu::AddTile(Menu::Location::Pause, "Transparent Buttons", "menu_mainsettings", g_EditorList);
+    Menu::AddTile(Menu::Location::Settings, "Transparent Buttons", "menu_mainsettings", g_EditorList);
 }
 
 void LoadSettings() {
@@ -535,6 +641,7 @@ void Init() {
         return;
 
     LoadSettings();
+    InitEditorMenu();
     // Wait for the game's widget construction before touching m_pWidgets.
     Events::initWidgetsEvent += OnWidgetsInitialized;
     Events::updateWidgetsEvent += OnWidgetsUpdated;
