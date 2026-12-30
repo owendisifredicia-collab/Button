@@ -199,7 +199,7 @@ void DrawOverlay() {
         ImGui::NextColumn();
         DrawSetting("Melee", &g_Settings.melee);
         ImGui::NextColumn();
-        DrawSetting("Enter / Exit Vehicle", &g_Settings.enterExitVehicle);
+        DrawSetting("Vehicle Enter / Exit", &g_Settings.enterExitVehicle);
         ImGui::NextColumn();
         DrawSetting("Radar HUD", &g_Settings.radar);
         ImGui::NextColumn();
@@ -217,7 +217,7 @@ void DrawOverlay() {
         ImGui::NextColumn();
         DrawSetting("Vehicle Steer Right", &g_Settings.vehicleSteerRight);
         ImGui::NextColumn();
-        DrawSetting("Vehicle Camera", &g_Settings.vehicleCamera);
+        DrawSetting("Vehicle Camera Button", &g_Settings.vehicleCamera);
         ImGui::NextColumn();
         DrawSetting("Vehicle Shoot", &g_Settings.vehicleShoot);
         ImGui::NextColumn();
@@ -631,6 +631,7 @@ void OnWidgetsUpdated() {
     ApplyWidgetAlpha(CTouchInterface::WIDGET_VC_SHOOT_ALT, g_Settings.fire);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_CAR_SHOOT, g_Settings.fire);
 
+    // Contextual vehicle entry/exit control (check-mark button in the user's screenshot).
     ApplyWidgetAlpha(CTouchInterface::WIDGET_ENTER_CAR, g_Settings.enterExitVehicle);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_RADAR, g_Settings.radar);
 
@@ -651,6 +652,7 @@ void OnWidgetsUpdated() {
     ApplyWidgetAlpha(CTouchInterface::WIDGET_HORN, g_Settings.vehicleHorn);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_VEHICLE_STEER_LEFT, g_Settings.vehicleSteerLeft);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_VEHICLE_STEER_RIGHT, g_Settings.vehicleSteerRight);
+    // In-vehicle camera toggle (vehicle/camera icon in the user's screenshot).
     ApplyWidgetAlpha(CTouchInterface::WIDGET_CAM_TOGGLE, g_Settings.vehicleCamera);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_CAR_SHOOT, g_Settings.vehicleShoot);
     ApplyWidgetAlpha(CTouchInterface::WIDGET_VEHICLE_SHOOT_LEFT, g_Settings.vehicleShoot);
