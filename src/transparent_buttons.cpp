@@ -2,6 +2,7 @@
 
 #include <mod/amlmod.h>
 #include <plugin-sdk/game_sa/Events.h>
+#include <plugin-sdk/game_sa/base/Timer.h>
 #include <plugin-sdk/game_sa/other/Widgets.h>
 #include <plugin-sdk/renderware/imgui/imgui_impl_renderware.h>
 #include <mod/thirdparty/imgui/imgui.h>
@@ -152,6 +153,12 @@ void DrawSetting(const char *label, int *value) {
 }
 
 void DrawOverlay() {
+    // GTA SA Android pause state; do not expose the editor during gameplay.
+    if (!CTimer::m_UserPause()) {
+        g_OverlayOpen = false;
+        return;
+    }
+
     const float scale = std::clamp(static_cast<float>(RsGlobal.maximumHeight) / 720.0f, 0.8f, 2.0f);
     ImGui::SetNextWindowPos(ImVec2(14.0f * scale, 14.0f * scale), ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.78f);
@@ -174,13 +181,13 @@ void DrawOverlay() {
         ImGui::Separator();
         if (ImGui::BeginChild("##settings", ImVec2(0, 390.0f * scale), ImGuiChildFlags_Borders)) {
             DrawSetting("Jump / Sprint", &g_Settings.jumpSprint);
-            DrawSetting("Weapon Selection", &g_Settings.weaponSelection);
+            DrawSetting("Weapon Switch Button", &g_Settings.weaponSelection);
             DrawSetting("Aim", &g_Settings.aim);
             DrawSetting("Fire", &g_Settings.fire);
             DrawSetting("Melee", &g_Settings.melee);
             DrawSetting("Enter / Exit Vehicle", &g_Settings.enterExitVehicle);
-            DrawSetting("Map", &g_Settings.map);
-            DrawSetting("Radar", &g_Settings.radar);
+            DrawSetting("Map Button", &g_Settings.map);
+            DrawSetting("Radar HUD", &g_Settings.radar);
             DrawSetting("Movement Analog", &g_Settings.movementAnalog);
             DrawSetting("Vehicle Accelerate", &g_Settings.vehicleAccelerate);
             DrawSetting("Vehicle Brake", &g_Settings.vehicleBrake);
@@ -191,7 +198,7 @@ void DrawOverlay() {
             DrawSetting("Vehicle Camera", &g_Settings.vehicleCamera);
             DrawSetting("Vehicle Shoot", &g_Settings.vehicleShoot);
             DrawSetting("Clock", &g_Settings.clock);
-            DrawSetting("Weapon HUD", &g_Settings.weaponHud);
+            DrawSetting("Weapon Icon & Ammo", &g_Settings.weaponHud);
             DrawSetting("Health", &g_Settings.health);
             DrawSetting("Armour", &g_Settings.armour);
         }
