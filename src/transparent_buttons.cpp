@@ -188,8 +188,6 @@ void DrawOverlay() {
         ImGui::Text("TRANSPARENT BUTTONS");
         ImGui::SameLine();
         ImGui::TextDisabled("LIVE PREVIEW  |  0-100%%");
-        ImGui::SameLine(display.x - 105.0f * scale);
-        if (ImGui::Button("CLOSE", ImVec2(88.0f * scale, 32.0f * scale))) g_OverlayOpen = false;
         ImGui::Separator();
 
         ImGui::Columns(3, "##settings_columns", false);
@@ -236,6 +234,8 @@ void DrawOverlay() {
         if (ImGui::Button("SAVE INI", ImVec2(120.0f * scale, 36.0f * scale))) SaveSettings();
         ImGui::SameLine();
         if (ImGui::Button("RESET 100%", ImVec2(130.0f * scale, 36.0f * scale))) g_Settings = Settings{};
+        ImGui::SameLine();
+        if (ImGui::Button("CLOSE", ImVec2(100.0f * scale, 36.0f * scale))) g_OverlayOpen = false;
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
