@@ -178,6 +178,8 @@ void AddEditorSetting(const char *name, int *value, size_t index) {
     g_EditorList->AddButton(minus.c_str(), OnStepPressed, &g_StepData[base]);
     g_EditorItems[index] = g_EditorList->AddSlider(name, 0, 100, *value,
                                                    OnSliderChanged, value, FormatPercent);
+    g_StepData[base].item = g_EditorItems[index];
+    g_StepData[base + 1].item = g_EditorItems[index];
     g_EditorList->AddButton(plus.c_str(), OnStepPressed, &g_StepData[base + 1]);
 }
 
