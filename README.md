@@ -42,7 +42,7 @@ Armour=100
 
 **Engine limitation:** GTA SA Android uses one context-sensitive on-foot Attack widget for both weapon fire and melee. Consequently `Fire` and `Melee` are aliases for the same visual widget; they cannot be independently displayed at different alpha values without replacing or redesigning the game's control logic. The plugin uses the lower configured value so either setting can make the shared button more transparent.
 
-Map and radar are separate native widgets. Jump/sprint applies to the sprint, swim/dive and basketball-jump widget IDs exposed by the Android touch interface. Vehicle controls have individual alpha values. `Clock`, `WeaponHUD`, `Health` and `Armour` independently control the HUD clock, weapon icon/ammo, health bar and armour bar. These HUD controls use the ARM64 v2.10 mobile HUD function hooks.
+Map Button and Radar HUD are separate native widgets. Jump/sprint applies to the sprint, swim/dive and basketball-jump widget IDs exposed by the Android touch interface. Vehicle controls have individual alpha values. `Clock`, `WeaponHUD`, `Health` and `Armour` independently control the HUD clock, weapon icon/ammo, health bar and armour bar. These HUD controls use the ARM64 v2.10 mobile HUD function hooks.
 
 ## Compatibility / status
 Target: GTA SA Android v2.10 ARM64 (AML). The source targets the public AML Plugin-SDK layout. Runtime verification on a device is still required; Android game builds may differ in widget behavior.
